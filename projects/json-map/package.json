@@ -1,6 +1,6 @@
 {
   "name": "@robequiron/json-map",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lee una configuración repartida en varios JSON enlazados (prop:...) y la muestra como un mapa de nodos. Angular 15.",
   "license": "MIT",
   "peerDependencies": {
