@@ -1,0 +1,380 @@
+[
+  {
+    "prop": "widget.aislado.json",
+    "value": {
+      "widget": {
+        "name": "Widget Aislado",
+        "version": "1.0.0",
+        "description": "A standalone widget configuration.",
+        "settings": {
+          "theme": "dark",
+          "refreshInterval": 30,
+          "showHeader": true
+        }
+      }
+    }
+  },
+  {
+    "prop": "widget.condition.action.json",
+    "value": [
+      {
+        "type": "VIEW",
+        "icon": "pi pi-eye"
+      },
+      {
+        "type": "EDIT",
+        "icon": "pi pi-pencil"
+      }
+    ]
+  },
+  {
+    "prop": "widget.condition.column.json",
+    "value": [
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "NORMAL",
+            "fhirpath": "code.coding[0].display",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "LABEL",
+            "fhirpath": "clinicalStatus.coding[0].code",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "fhirpath": "onsetDateTime",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "fhirpath": "recordedDate",
+            "visible": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "prop": "widget.condition.filter.json",
+    "value": [
+      {
+        "type": "COMBO",
+        "label": "Estado clínico",
+        "fhirpath": "clinicalStatus.coding[0].code"
+      },
+      {
+        "type": "COMBO",
+        "label": "Categoría",
+        "fhirpath": "category[0].coding[0].code"
+      }
+    ]
+  },
+  {
+    "prop": "widget.config.condition.json",
+    "value": {
+      "name": "summary-widget",
+      "extraInputCompenent": {
+        "idWidget": "Condition"
+      },
+      "$$extends": "prop:widget.config.ext.json"
+    }
+  },
+  {
+    "prop": "widget.config.ext.json",
+    "value": {
+      "config": {
+        "column": "prop:widget.condition.column.json",
+        "filter": "prop:widget.condition.filter.json",
+        "action": "prop:widget.condition.action.json"
+      }
+    }
+  },
+  {
+    "prop": "widget.config.internal.json",
+    "value": {
+      "wcList": [
+        [
+          {
+            "widgetprop": "widget.config.resoruce.json"
+          },
+          {
+            "widgetprop": "widget.config.condition.json"
+          },
+          {
+            "widgetprop": "widget.config.observation.json"
+          },
+          {
+            "widgetprop": "widget.config.questionnaire.json"
+          }
+        ],
+        []
+      ],
+      "widget.config.resoruce.json": {
+        "name": "summary-widget",
+        "extraInputCompenent": {
+          "idWidget": "Resource"
+        }
+      },
+      "widget.config.condition.json": {
+        "column": "prop:widget.condition.column.json",
+        "filter": "prop:widget.condition.filter.json",
+        "action": "prop:widget.condition.action.json"
+      },
+      "widget.config.observation.json": {
+        "name": "summary-widget",
+        "extraInputCompenent": {
+          "idWidget": "Observation"
+        }
+      },
+      "widget.config.questionnaire.json": {
+        "name": "summary-widget",
+        "extraInputCompenent": {
+          "idWidget": "Questionnaire"
+        }
+      }
+    }
+  },
+  {
+    "prop": "widget.config.json",
+    "value": {
+      "wcList": [
+        [
+          {
+            "widgetprop": "widget.config.resoruce.json"
+          },
+          {
+            "widgetprop": "widget.config.condition.json"
+          },
+          {
+            "widgetprop": "widget.config.observation.json"
+          },
+          {
+            "widgetprop": "widget.config.questionnaire.json"
+          }
+        ],
+        []
+      ]
+    }
+  },
+  {
+    "prop": "widget.config.observation.json",
+    "value": {
+      "name": "summary-widget",
+      "extraInputCompenent": {
+        "idWidget": "Observation"
+      },
+      "config": {
+        "column": "prop:widget.condition.column.json",
+        "filter": "prop:widget.condition.filter.json",
+        "action": "prop:widget.condition.action.json"
+      }
+    }
+  },
+  {
+    "prop": "widget.config.questionnaire.json",
+    "value": {
+      "name": "summary-widget",
+      "extraInputCompenent": {
+        "idWidget": "Questionnaire"
+      },
+      "config": {
+        "column": "prop:widget.questionnaire.column.json",
+        "filter": "prop:widget.questionnaire.filter.json",
+        "action": "prop:widget.questionnaire.action.json"
+      }
+    }
+  },
+  {
+    "prop": "widget.config.resoruce.json",
+    "value": {
+      "name": "summary-widget",
+      "extraInputCompenent": {
+        "idWidget": "Resoruce"
+      },
+      "config": {
+        "column": "prop:widget.resource.column.json",
+        "filter": "prop:widget.resource.filter.json",
+        "action": "prop:widget.resource.action.json"
+      }
+    }
+  },
+  {
+    "prop": "widget.questionnaire.action.json",
+    "value": [
+      {
+        "type": "VIEW",
+        "icon": "pi pi-eye"
+      },
+      {
+        "type": "EDIT",
+        "icon": "pi pi-pencil"
+      },
+      {
+        "type": "FILL",
+        "icon": "pi pi-file-edit"
+      }
+    ]
+  },
+  {
+    "prop": "widget.questionnaire.column.json",
+    "value": [
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "NORMAL",
+            "fhirpath": "title",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "LABEL",
+            "fhirpath": "status",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "fhirpath": "date",
+            "visible": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "prop": "widget.questionnaire.filter.json",
+    "value": [
+      {
+        "type": "COMBO",
+        "label": "Estado",
+        "fhirpath": "status"
+      }
+    ]
+  },
+  {
+    "prop": "widget.resource.action.json",
+    "value": [
+      {
+        "type": "VIEW",
+        "icon": "pi pi-eye"
+      },
+      {
+        "type": "EDIT",
+        "icon": "pi pi-pencil"
+      }
+    ]
+  },
+  {
+    "prop": "widget.resource.column.json",
+    "value": [
+      {
+        "fhirpathColumnStyle": "identifier[0]",
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "NORMAL",
+            "fhirpath": "id",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "LABEL",
+            "fhirpath": "resourceType",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "fhirpath": "meta.lastUpdated",
+            "visible": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "prop": "widget.resource.filter.json",
+    "value": [
+      {
+        "type": "COMBO",
+        "label": "Tipo de recurso",
+        "fhirpath": "resourceType"
+      }
+    ]
+  }
+]

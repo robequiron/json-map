@@ -17,6 +17,10 @@ export function composeNode(node: JmNode): unknown {
   if (node.status !== 'loaded') {
     return undefined;
   }
+  if (node.virtual) {
+    // La raíz # de un bosque: un objeto con cada fichero raíz compuesto.
+    return Object.fromEntries(node.children.map((c) => [c.file, composeNode(c)]));
+  }
   const result = clone(node.content);
   const merges: { segments: (string | number)[]; value: unknown }[] = [];
   for (const child of node.children) {

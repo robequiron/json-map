@@ -31,6 +31,8 @@
       [ngClass]="'jm-node--' + item.node.status"
       [class.jm-node--root]="item.isRoot"
       [class.jm-node--internal]="item.node.internal"
+      [class.jm-node--virtual]="item.node.virtual"
+      [class.jm-node--isolated]="item.node.isolated"
       [class.jm-node--selected]="item.node.id === selectedId"
       [class.jm-node--match]="isMatch(item)"
       [class.jm-node--current-match]="isCurrentMatch(item)"

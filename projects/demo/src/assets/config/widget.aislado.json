@@ -1,0 +1,12 @@
+{
+    "widget": {
+        "name": "Widget Aislado",
+        "version": "1.0.0",
+        "description": "A standalone widget configuration.",
+        "settings": {
+            "theme": "dark",
+            "refreshInterval": 30,
+            "showHeader": true
+        }
+    }
+}

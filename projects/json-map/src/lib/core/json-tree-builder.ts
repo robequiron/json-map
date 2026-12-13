@@ -30,6 +30,11 @@ export class JsonTreeBuilder {
     return this.loadNode(rootFile, 0, 'root', undefined, [], null);
   }
 
+  /** Como `build`, pero con el id y la profundidad que se le indiquen (lo usa el bosque, que cuelga de `#`). */
+  buildAt(rootFile: string, id: string, depth: number): Promise<JmNode> {
+    return this.loadNode(rootFile, depth, id, undefined, [], null);
+  }
+
   /**
    * @param doc fichero que contiene la referencia (su URL y su contenido), donde se buscan
    *   las referencias internas. null para la raíz.

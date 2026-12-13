@@ -48,6 +48,10 @@ export interface JmNode {
    * JSON, en una propiedad de primer nivel con ese nombre. Su `url` lleva `#nombre` al final.
    */
   internal?: boolean;
+  /** True en el item raíz `#` de un bosque: no es un fichero, solo agrupa. */
+  virtual?: boolean;
+  /** True si el fichero no referencia a ninguno ni nadie lo referencia (solo en bosques). */
+  isolated?: boolean;
   /** Mensaje de error, si el estado es `error`. */
   error?: string;
   /** Ficheros a los que apunta este JSON, en el orden en que aparecen. */

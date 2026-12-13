@@ -48,6 +48,15 @@ export class AppComponent implements OnInit {
   /** Reglas que se pasan al servicio en cada carga; se editan en el panel "Reglas". */
   rules: JmReferenceRule[] = DEMO_RULES;
   rulesError: string | null = null;
+  /**
+   * Respuesta de ejemplo del backend con todos los JSON en un array, para el botón "Todos (#)".
+   * Cada elemento: { "prop": "nombre.json", "value": { …contenido… } }.
+   */
+  readonly documentsUrl = 'assets/documents.json';
+  /** Propiedad de cada elemento con el nombre que identifica el JSON. Cámbiala si el backend usa otra. */
+  documentNameKey = 'prop';
+  /** Propiedad de cada elemento con el contenido del JSON. */
+  documentValueKey = 'value';
   /** Fichero con las acciones que aparecen encima de cada nodo. Se lee al arrancar. */
   readonly actionsUrl = 'assets/node-actions.json';
   /** Lo que se pasa al input `actions` del mapa. */
@@ -158,6 +167,31 @@ export class AppComponent implements OnInit {
     this.startLoading();
     this.loader.loadTree(this.rootFile, { baseUrl: this.baseUrl, rules: this.rules }).subscribe({
       next: (tree) => this.setTree(tree),
+      error: (e: unknown) => this.setError(e),
+    });
+  }
+
+  /**
+   * Muestra todos los JSON colgando de una raíz virtual "#": los que nadie referencia, cada uno con sus
+   * hijos, y los aislados marcados. Con una carpeta abierta usa sus ficheros; si no, la respuesta de
+   * ejemplo del backend (assets/documents.json), igual que haría la aplicación con la de verdad.
+   */
+  loadAll(): void {
+    this.startLoading();
+    const options = { rules: this.rules, nameKey: this.documentNameKey, valueKey: this.documentValueKey };
+    if (this.source === 'folder') {
+      this.loader.loadForest(this.folderContents, options).subscribe({
+        next: (tree) => this.setTree(tree),
+        error: (e: unknown) => this.setError(e),
+      });
+      return;
+    }
+    this.http.get<unknown>(this.documentsUrl).subscribe({
+      next: (documents) =>
+        this.loader.loadForest(documents, options).subscribe({
+          next: (tree) => this.setTree(tree),
+          error: (e: unknown) => this.setError(e),
+        }),
       error: (e: unknown) => this.setError(e),
     });
   }

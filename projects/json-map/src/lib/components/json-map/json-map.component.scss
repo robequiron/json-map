@@ -250,3 +250,23 @@
 .jm-nav__text {
   font-size: 13px;
 }
+
+// Items internos: el texto va siempre oscuro, también si el item es la raíz (que lo tiene blanco)
+.jm-node--internal .jm-node__label {
+  fill: var(--jm-node-text);
+}
+
+// Raíz virtual # de un bosque: no es un fichero, solo agrupa
+.jm-node--virtual .jm-node__label {
+  font-size: calc(var(--jm-font-size) * 1.3);
+}
+
+// Ficheros aislados: sin referencias de entrada ni de salida
+.jm-node--isolated .jm-node__box {
+  stroke-dasharray: 2 3;
+}
+
+.jm-node--isolated .jm-node__label {
+  fill: var(--jm-label-color);
+  font-style: italic;
+}

@@ -22,6 +22,8 @@
     <button type="button" (click)="loadFromUrl()">Volver al ejemplo</button>
   </ng-template>
 
+  <button type="button" (click)="loadAll()" title="Todos los JSON colgando de una raíz virtual #">Todos (#)</button>
+
   <label class="file">
     Abrir carpeta de JSON…
     <input type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />

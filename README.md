@@ -27,9 +27,12 @@ npm run build        # compila la librería en dist/json-map, lista para publica
 | `npm run build` | `ng build json-map` y copia este README a `dist/json-map` |
 | `npm run watch` | Compila la librería cada vez que cambia algo |
 | `npm run build:demo` | Compila la demo en `dist/demo` |
+| `npm run publish:json-map:check` | Compila y hace un ensayo de la publicación (`--dry-run`): enseña qué ficheros se subirían, sin subir nada |
+| `npm run publish:json-map` | Compila y publica `@robequiron/json-map` en npm |
+| `npm run demo:documents` | Regenera `projects/demo/src/assets/documents.json` (la respuesta de ejemplo del backend para **Todos (#)**) con todos los JSON de `assets/config`. Se ejecuta solo antes de `npm start` |
 | `npm run demo:html` | Regenera `demo-html/index.html`, una versión de la demo en un solo fichero que se abre con doble clic |
 
-Para publicar: `npm run build`, luego `cd dist/json-map` y `npm publish --access public`.
+Para publicar: sube la versión en `projects/json-map/package.json`, prueba con `npm run publish:json-map:check` y publica con `npm run publish:json-map`.
 
 En la demo:
 
@@ -278,6 +281,52 @@ this.loader.loadTree('widget.summary.json', {
 
 Si siempre se usa la misma configuración, se puede dejar fija con `JsonMapModule.forRoot({ baseUrl: '...' })` y llamar solo a `loadTree('widget.summary.json')`.
 
+### Todos los JSON a la vez: raíz virtual `#` (`loadForest`)
+
+Si el backend devuelve todos los JSON en una sola respuesta, `loadForest` monta un "bosque": un item raíz virtual `#` del que cuelgan los ficheros que **ningún otro referencia**, cada uno con sus hijos. No descarga nada más.
+
+```ts
+// Respuesta del backend: un array con todos los JSON
+// [{ "prop": "widget.config.json", "value": { … } }, { "prop": "widget.condition.column.json", "value": [ … ] }]
+
+this.http.get<unknown>('/api/configuraciones').subscribe((documents) =>
+  this.loader
+    .loadForest(documents, { rules, nameKey: 'prop', valueKey: 'value' })
+    .subscribe((tree) => (this.tree = tree)),
+);
+```
+
+| Opción | Por defecto | Para qué sirve |
+|---|---|---|
+| `nameKey` | `prop` | Propiedad de cada elemento con el nombre que identifica el JSON; es el que se usa para resolver referencias como `"prop:widget.condition.column.json"` |
+| `valueKey` | `value` | Propiedad con el contenido. Si un elemento no la tiene, se toma el elemento entero |
+| `rules`, `maxDepth` | las de siempre | Igual que en `loadTree` |
+
+También acepta un objeto con el nombre como clave: `{ "widget.config.json": { … }, … }`.
+
+Resultado con los JSON de la demo:
+
+```
+#                                    (virtual)
+├─ widget.config.internal.json
+│   └─ widget.config.condition.json  (interno) …
+├─ widget.config.json
+│   └─ widget.config.condition.json …
+└─ widget.suelto.json                (aislado)
+```
+
+- Los ficheros referenciados no cuelgan de `#`: aparecen dentro de su padre, para no repetirlos.
+- Los que no tienen referencias ni de entrada ni de salida llevan `isolated: true` y se ven con borde de puntos y texto en cursiva. Nunca se omiten.
+- Si un grupo de ficheros solo se referencian entre sí (un bucle sin entrada), el primero también cuelga de `#`, para que no se pierda ninguno.
+- El item `#` lleva `virtual: true`; `composeNode` sobre él devuelve un objeto con cada fichero raíz compuesto.
+- Los elementos sin `nameKey` de tipo texto se ignoran con un aviso en la consola.
+
+Sin Angular: `buildForest(toDocumentMap(respuesta, { nameKey, valueKey }), { rules })`.
+
+En la demo, el botón **Todos (#)** usa `assets/documents.json` (una respuesta de ejemplo con este formato) o, si has abierto una carpeta, sus ficheros.
+
+`documents.json` se genera a partir de `assets/config` con `projects/demo/scripts/build-documents.mjs`, que se ejecuta solo antes de cada `npm start` o a mano con `npm run demo:documents` si añades o cambias un JSON con la demo arrancada. Los ficheros que no son JSON válidos (por ejemplo, uno vacío) se dejan fuera con un aviso.
+
 ### Cómo se enlazan los JSON
 
 Un JSON puede apuntar a otro fichero de dos formas. Las dos vienen activadas por defecto:
@@ -384,6 +433,8 @@ En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en 
 | `reference` | De dónde viene: `property` (`columns`, `ohConfig`), `rawProperty` (`ohConfigprop`), `path` (`config.columns`), `segments` (`['config', 'columns']`) y `ruleId` |
 | `status` | `loaded`, `error`, `cycle` (bucle) o `max-depth` |
 | `internal` | `true` si su contenido estaba dentro del mismo fichero (referencia interna) |
+| `virtual` | `true` en la raíz `#` de un bosque |
+| `isolated` | `true` si el fichero no tiene referencias de entrada ni de salida (solo en bosques) |
 | `children` | Ficheros a los que apunta, en el orden en que aparecen |
 
 Cada fichero se descarga una sola vez aunque aparezca en varias ramas.
@@ -474,6 +525,7 @@ projects/
           reference-finder.ts                 encuentra las referencias dentro de un JSON
           json-tree-builder.ts                construye el árbol
           compose.ts                          composeNode: el JSON completo de un item
+          forest.ts                           buildForest / toDocumentMap: todos los JSON bajo #
           map-config.ts                       valores por defecto y variables CSS
           tree-layout.ts                      coloca los nodos y las líneas
         services/json-tree-loader.service.ts  carga el árbol con HttpClient
