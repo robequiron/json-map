@@ -1,0 +1,8 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Condition"
+  },
+  "$$extends": "prop:widget.config.ext.json"
+ 
+}

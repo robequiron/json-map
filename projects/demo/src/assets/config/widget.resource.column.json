@@ -1,0 +1,45 @@
+[
+  {
+    "fhirpathColumnStyle": "identifier[0]",
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "NORMAL",
+        "fhirpath": "id",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "LABEL",
+        "fhirpath": "resourceType",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "DAY",
+        "fhirpath": "meta.lastUpdated",
+        "visible": true
+      }
+    ]
+  }
+]

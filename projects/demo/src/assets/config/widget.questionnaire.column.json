@@ -1,0 +1,44 @@
+[
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "NORMAL",
+        "fhirpath": "title",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "LABEL",
+        "fhirpath": "status",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "DAY",
+        "fhirpath": "date",
+        "visible": true
+      }
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Resoruce"
+  },
+  "config": {
+    "column": "prop:widget.resource.column.json",
+    "filter": "prop:widget.resource.filter.json",
+    "action": "prop:widget.resource.action.json"
+  }
+}

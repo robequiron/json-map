@@ -1,0 +1,43 @@
+{
+  "wcList": [
+    [
+      {
+        "widgetprop": "widget.config.resoruce.json"
+      },
+      {
+        "widgetprop": "widget.config.condition.json"
+      },
+      {
+        "widgetprop": "widget.config.observation.json"
+      },
+      {
+        "widgetprop": "widget.config.questionnaire.json"
+      }
+    ],
+    []
+  ],
+
+  "widget.config.resoruce.json": {
+    "name": "summary-widget",
+    "extraInputCompenent": {
+      "idWidget": "Resource"
+    }
+  },
+  "widget.config.condition.json": {
+    "column": "prop:widget.condition.column.json",
+    "filter": "prop:widget.condition.filter.json",
+    "action": "prop:widget.condition.action.json"
+  },
+  "widget.config.observation.json": {
+    "name": "summary-widget",
+    "extraInputCompenent": {
+      "idWidget": "Observation"
+    }
+  },
+  "widget.config.questionnaire.json": {
+    "name": "summary-widget",
+    "extraInputCompenent": {
+      "idWidget": "Questionnaire"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Questionnaire"
+  },
+  "config": {
+    "column": "prop:widget.questionnaire.column.json",
+    "filter": "prop:widget.questionnaire.filter.json",
+    "action": "prop:widget.questionnaire.action.json"
+  }
+}

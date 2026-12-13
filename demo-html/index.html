@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>json-map demo</title>
+<style>
+  /* Estilos de la página de demo */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; color: #1e293b; background: #e2e8f0;
+    display: grid; grid-template-rows: auto 1fr; height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+    padding: 10px 16px; background: #fff; border-bottom: 1px solid #cbd5e1;
+  }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header h1 small { font-weight: 400; color: #64748b; }
+  label { display: inline-flex; align-items: center; gap: 6px; color: #475569; }
+  select, button, .file {
+    font: inherit; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: #fff; color: #1e293b; cursor: pointer;
+  }
+  button:hover, .file:hover { background: #f1f5f9; }
+  .file input { display: none; }
+  .spacer { flex: 1; }
+  #summary, #zoom-label { color: #64748b; font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  #map { min-height: 0; }
+  aside {
+    background: #fff; border-left: 1px solid #cbd5e1; overflow: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; margin: 0; }
+  aside h3 { font-size: 12px; color: #64748b; margin: 8px 0 4px; font-family: ui-monospace, Menlo, monospace; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  dt { color: #64748b; }
+  dd { margin: 0; font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+  pre {
+    margin: 0; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    font-size: 12px; overflow: auto; max-height: 45vh;
+  }
+  .hint { color: #64748b; margin: 0; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; }
+    aside { border-left: 0; border-top: 1px solid #cbd5e1; }
+  }
+
+  /* Estilos del componente <jm-json-map>, copiados de json-map.component.scss */
+  #map { display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  background: var(--jm-background);
+  font-family: var(--jm-font-family);
+  overflow: hidden; }
+  .jm-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+  &:active {
+    cursor: grabbing;
+  }
+}
+.jm-edge__line {
+  fill: none;
+  stroke: var(--jm-line-color);
+  stroke-width: var(--jm-line-width);
+}
+.jm-edge__label {
+  fill: var(--jm-label-color);
+  font-size: var(--jm-label-font-size);
+}
+.jm-edge--cycle .jm-edge__line,
+.jm-edge--error .jm-edge__line {
+  stroke-dasharray: 4 4;
+}
+.jm-edge--error .jm-edge__line {
+  stroke: var(--jm-error-border);
+}
+.jm-node {
+  cursor: pointer;
+}
+.jm-node__box {
+  fill: var(--jm-node-background);
+  stroke: var(--jm-node-border);
+  stroke-width: var(--jm-border-width);
+  rx: var(--jm-node-radius);
+  ry: var(--jm-node-radius);
+  transition: stroke 0.15s;
+}
+.jm-node__label {
+  fill: var(--jm-node-text);
+  font-size: var(--jm-font-size);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.jm-node:hover .jm-node__box {
+  stroke: var(--jm-selected-border);
+}
+.jm-node--root {
+  .jm-node__box {
+    fill: var(--jm-root-background);
+    stroke: var(--jm-root-border);
+  }
+  .jm-node__label {
+    fill: var(--jm-root-text);
+    font-weight: 600;
+  }
+}
+.jm-node--error .jm-node__box {
+  fill: var(--jm-error-background);
+  stroke: var(--jm-error-border);
+}
+.jm-node--cycle .jm-node__box,
+.jm-node--max-depth .jm-node__box {
+  fill: var(--jm-cycle-background);
+  stroke: var(--jm-cycle-border);
+  stroke-dasharray: 4 3;
+}
+.jm-node--selected .jm-node__box {
+  stroke: var(--jm-selected-border);
+  stroke-width: calc(var(--jm-border-width) * 2);
+}
+.jm-toggle__circle {
+  fill: var(--jm-toggle-background);
+  stroke: var(--jm-node-border);
+  stroke-width: var(--jm-border-width);
+}
+.jm-toggle__sign {
+  fill: var(--jm-node-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>json-map <small>demo 0.2.0</small></h1>
+  <label>Raíz <select id="root"></select></label>
+  <label class="file">Abrir carpeta de JSON… <input id="folder" type="file" webkitdirectory multiple></label>
+  <button id="sample" type="button">Ejemplo</button>
+  <label>Tema <select id="theme"></select></label>
+  <label>Desplegar
+    <select id="depth">
+      <option value="">todo</option>
+      <option value="1">1 nivel</option>
+      <option value="2">2 niveles</option>
+    </select>
+  </label>
+  <button id="expand-all" type="button">Expandir todo</button>
+  <button id="reset-view" type="button">Restablecer vista</button>
+  <span id="zoom-label">100 %</span>
+  <span class="spacer"></span>
+  <span id="summary"></span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <h2>Nodo seleccionado</h2>
+    <div id="detail"></div>
+    <h2>Input config</h2>
+    <pre id="config-code"></pre>
+  </aside>
+</main>
+<script>(()=>{var se=Object.defineProperty;var ae=(t,e,n)=>e in t?se(t,e,{enumerable:!0,configurable:!0,writable:!0,value:n}):t[e]=n;var x=(t,e,n)=>ae(t,typeof e!="symbol"?e+"":e,n);var V=[{id:"prop-value",valuePattern:"^prop:\\s*(.+)$"},{id:"prop-key",keyPattern:"^(.+)prop$",valuePattern:"^(.+\\.json)$",ignoreCase:!0}];function Y(t){return t.map(e=>{let n=e.ignoreCase?"i":"";try{return{id:e.id,key:e.keyPattern?new RegExp(e.keyPattern,n):void 0,value:new RegExp(e.valuePattern,n)}}catch(o){throw new Error(`json-map: la regla "${e.id}" tiene un patr\xF3n no v\xE1lido (${o.message})`)}})}function j(t,e,n=""){if(Array.isArray(t))return t.flatMap((r,i)=>j(r,e,`${n}[${i}]`));if(t===null||typeof t!="object")return[];let o=[];for(let[r,i]of Object.entries(t)){let s=n?`${n}.${r}`:r,l=typeof i=="string"?le(r,i,s,e):null;l?o.push(l):o.push(...j(i,e,s))}return o}function le(t,e,n,o){for(let r of o){let i=r.key?r.key.exec(t):null;if(r.key&&!i)continue;let s=r.value.exec(e);if(s)return{property:i?.[1]??t,rawProperty:t,file:(s[1]??s[0]).trim(),path:n,ruleId:r.id}}return null}var de=20,k=class{constructor(e,n){x(this,"config",e);x(this,"fetchFn",n);x(this,"rules");x(this,"maxDepth");x(this,"cache",new Map);this.rules=Y(e.rules),this.maxDepth=e.maxDepth??de}build(e){return this.loadNode(e,0,"root",void 0,[])}async loadNode(e,n,o,r,i){let s=this.resolveUrl(e),l={id:o,file:e,url:s,depth:n,reference:r,status:"loaded",children:[]};if(i.includes(s))return{...l,status:"cycle"};if(n>this.maxDepth)return{...l,status:"max-depth"};try{l.content=await this.fetchOnce(s)}catch(c){return{...l,status:"error",error:c.message??String(c)}}let f=j(l.content,this.rules);return l.children=await Promise.all(f.map(c=>this.loadNode(c.file,n+1,`${o}/${c.path}`,c,[...i,s]))),l}fetchOnce(e){let n=this.cache.get(e);return n||(n=this.fetchFn(e),this.cache.set(e,n)),n}resolveUrl(e){return/^[a-z]+:\/\//i.test(e)||e.startsWith("/")||!this.config.baseUrl?e:(this.config.baseUrl.endsWith("/")?this.config.baseUrl:`${this.config.baseUrl}/`)+e}};var ce={background:"#f8fafc",fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',fontSize:13,nodeBackground:"#ffffff",nodeBorder:"#94a3b8",nodeText:"#1e293b",nodeRadius:8,borderWidth:1.5,rootBackground:"#3b82f6",rootBorder:"#2563eb",rootText:"#ffffff",selectedBorder:"#f59e0b",errorBackground:"#fee2e2",errorBorder:"#ef4444",cycleBackground:"#f1f5f9",cycleBorder:"#94a3b8",lineColor:"#94a3b8",lineWidth:1.5,labelColor:"#64748b",labelFontSize:11,toggleBackground:"#ffffff"},me={nodeHeight:36,nodeMinWidth:80,nodeMaxWidth:240,nodePaddingX:14,horizontalGap:110,verticalGap:16,padding:24},ue={enabled:!0,min:.3,max:2.5};function A(t){return{theme:{...ce,...t?.theme},layout:{...me,...t?.layout},zoom:{...ue,...t?.zoom}}}function Z(t){let e={};for(let[n,o]of Object.entries(t)){let r="--jm-"+n.replace(/[A-Z]/g,i=>"-"+i.toLowerCase());e[r]=typeof o=="number"?`${o}px`:String(o)}return e}var pe=.58,fe=6,he=14;function q(t,e,n,o){let r=[],i=[],s=[],l=e.padding,f=(a,h)=>{let{label:v,width:I}=ge(a.file,e,o);s[h]=Math.max(s[h]??0,I);let G=n.has(a.id),X=G?[]:a.children,M={node:a,x:0,y:0,width:I,height:e.nodeHeight,label:v,tooltip:a.error?`${a.url}
+${a.error}`:a.url,isRoot:h===0,hasChildren:a.children.length>0,collapsed:G&&a.children.length>0};if(r.push(M),X.length===0)M.y=l,l+=e.nodeHeight+e.verticalGap;else{let B=X.map(ie=>f(ie,h+1));M.y=(B[0].y+B[B.length-1].y)/2}return M};f(t,0);let c=[];s.reduce((a,h,v)=>(c[v]=a,a+h+e.horizontalGap),e.padding);for(let a of r)a.x=c[a.node.depth];let R=new Map(r.map(a=>[a.node.id,a]));for(let a of r)if(!a.collapsed)for(let h of a.node.children){let v=R.get(h.id);v&&i.push(ye(a,v))}let oe=c[c.length-1]+s[s.length-1]+e.padding,re=l-e.verticalGap+e.padding;return{nodes:r,edges:i,width:oe,height:re}}function ge(t,e,n){let o=n*pe,r=t.length*o+e.nodePaddingX*2;if(r<=e.nodeMaxWidth)return{label:t,width:Math.max(e.nodeMinWidth,Math.ceil(r))};let i=Math.max(1,Math.floor((e.nodeMaxWidth-e.nodePaddingX*2)/o)-1);return{label:t.slice(0,i)+"\u2026",width:e.nodeMaxWidth}}function ye(t,e){let n=t.x+t.width,o=t.y+t.height/2,r=e.x,i=e.y+e.height/2,s=(n+r)/2;return{id:e.node.id,path:`M ${n} ${o} C ${s} ${o}, ${s} ${i}, ${r} ${i}`,label:e.node.reference?.property??"",labelX:r-8,labelY:i>o?i+he:i-fe,status:e.node.status}}function F(t,e){let n=new Set;if(e===void 0)return n;let o=r=>{r.depth>=e&&r.children.length>0&&n.add(r.id),r.children.forEach(o)};return o(t),n}var O={"widget.summary.json":{name:"oh-widget-wc-summary",visible:!0,ohConfigprop:"widget.config.json",config:{elementsPerPage:5,columns:"prop:config.columns.json",filters:"prop:config.filters.json",actions:"prop:config.actions.json",elementsPerPageShare:5}},"widget.config.json":{title:"Resumen",parentProp:"widget.summary.json",missing:"prop:no-existe.json"},"config.columns.json":[{fhirpathColumnStyle:"identifier[1]",visible:!0,order:"asc",isEmpty:!1,selected:!1,showComposendColumnLabel:!1,columnFields:[{type:"NORMAL",fhirpath:"id",visible:!0}]},{visible:!0,order:"asc",isEmpty:!1,selected:!1,showComposendColumnLabel:!1,columnFields:[{type:"NORMAL",fhirpath:"name[0].family",visible:!0,tooltipList:"prop:column.tooltip.json"}]}],"column.tooltip.json":[[{type:"NORMAL",fhirpath:"id",visible:!0}]],"config.filters.json":[{type:"COMBO",label:"Estado",optionsprop:"filter.status.options.json"},{type:"COMBO",label:"Servicio",optionsprop:"filter.service.options.json"}],"filter.status.options.json":[{value:"in-progress",label:"En curso"},{value:"finished",label:"Finalizado"}],"filter.service.options.json":[{value:"URG",label:"Urgencias"},{value:"CAR",label:"Cardiolog\xEDa"}],"config.actions.json":[{type:"VIEW",icon:"pi pi-eye"},{type:"EDIT",icon:"pi pi-pencil",formprop:"action.edit.form.json"}],"action.edit.form.json":{fields:[{key:"status",type:"select"}]}},S="widget.summary.json";var K={"Por defecto":{},Oscuro:{theme:{background:"#0f172a",nodeBackground:"#1e293b",nodeBorder:"#475569",nodeText:"#e2e8f0",rootBackground:"#6366f1",rootBorder:"#818cf8",selectedBorder:"#facc15",errorBackground:"#450a0a",errorBorder:"#f87171",cycleBackground:"#1e293b",cycleBorder:"#64748b",lineColor:"#475569",labelColor:"#94a3b8",toggleBackground:"#0f172a"}},"Verde, nodos grandes":{theme:{rootBackground:"#0f766e",rootBorder:"#115e59",selectedBorder:"#0d9488",fontSize:15,nodeRadius:18},layout:{nodeHeight:44,horizontalGap:140,verticalGap:22}}},z="http://www.w3.org/2000/svg",m=t=>document.getElementById(t),E=O,N=S,y=null,b=A(),Q="Por defecto",$,g=new Set,H=null,d={scale:1,x:0,y:0},p=null,T=!1,ee=m("map"),C=document.createElementNS(z,"svg");C.classList.add("jm-canvas");var L=document.createElementNS(z,"g");C.appendChild(L);ee.appendChild(C);async function P(){y=await new k({baseUrl:"",rules:V},async e=>{if(!(e in E))throw new Error(`404: ${e} no existe`);return E[e]}).build(N),g=F(y,$),H=null,te(null),ne(),J(),m("summary").textContent=be(y)}function D(){let t=K[Q];b=A({...t,layout:{...t.layout,initialExpandDepth:$}});for(let[e,n]of Object.entries(Z(b.theme)))ee.style.setProperty(e,n);m("config-code").textContent="config = "+JSON.stringify(t,null,2)}function J(){if(L.replaceChildren(),!y)return;let t=q(y,b.layout,g,b.theme.fontSize);for(let e of t.edges){let n=u("g",{class:`jm-edge jm-edge--${e.status}`});n.appendChild(u("path",{class:"jm-edge__line",d:e.path}));let o=u("text",{class:"jm-edge__label",x:e.labelX,y:e.labelY,"text-anchor":"end"});o.textContent=e.label,n.appendChild(o),L.appendChild(n)}for(let e of t.nodes){let n=["jm-node",`jm-node--${e.node.status}`];e.isRoot&&n.push("jm-node--root"),e.node.id===H&&n.push("jm-node--selected");let o=u("g",{class:n.join(" "),transform:`translate(${e.x} ${e.y})`}),r=u("title",{});r.textContent=e.tooltip,o.appendChild(r),o.appendChild(u("rect",{class:"jm-node__box",width:e.width,height:e.height}));let i=u("text",{class:"jm-node__label",x:e.width/2,y:e.height/2});if(i.textContent=e.label,o.appendChild(i),o.addEventListener("click",s=>{s.stopPropagation(),!T&&(H=e.node.id,te(e.node),J())}),e.hasChildren){let s=u("g",{class:"jm-toggle",transform:`translate(${e.width} ${e.height/2})`});s.appendChild(u("circle",{class:"jm-toggle__circle",r:8}));let l=u("text",{class:"jm-toggle__sign"});l.textContent=e.collapsed?"+":"\u2212",s.appendChild(l),s.addEventListener("click",f=>{f.stopPropagation(),!T&&(g.has(e.node.id)?g.delete(e.node.id):g.add(e.node.id),J())}),o.appendChild(s)}L.appendChild(o)}_()}function u(t,e){let n=document.createElementNS(z,t);for(let[o,r]of Object.entries(e))n.setAttribute(o,String(r));return n}function te(t){let e=m("detail");if(!t){e.innerHTML='<p class="hint">Haz clic en un nodo para ver lo que emite <code>nodeSelect</code>.</p>';return}let n=t.reference,o=[["Fichero",t.file],["Estado",t.status],["Nivel",String(t.depth)]];n&&(o.push(["Propiedad",n.rawProperty===n.property?n.property:`${n.property} (${n.rawProperty})`]),o.push(["Ruta en el padre",n.path]),o.push(["Regla",n.ruleId])),e.innerHTML="";let r=document.createElement("dl");for(let[l,f]of o){let c=document.createElement("dt");c.textContent=l;let R=document.createElement("dd");R.textContent=f,r.append(c,R)}let i=document.createElement("pre");i.textContent=t.status==="loaded"?JSON.stringify(t.content,null,2):t.error??"No se ha abierto: ya est\xE1 m\xE1s arriba en la misma rama.";let s=document.createElement("h3");s.textContent=t.status==="loaded"?"content":"Detalle",e.append(r,s,i)}function be(t){let e={loaded:0,error:0,cycle:0,"max-depth":0},n=o=>{e[o.status]++,o.children.forEach(n)};return n(t),`${e.loaded} cargados \xB7 ${e.error} con error \xB7 ${e.cycle} en bucle`}function _(){L.setAttribute("transform",`translate(${d.x} ${d.y}) scale(${d.scale})`),m("zoom-label").textContent=Math.round(d.scale*100)+" %"}function ne(){d={scale:1,x:0,y:0},_()}C.addEventListener("wheel",t=>{if(!b.zoom.enabled)return;t.preventDefault();let e=Math.min(b.zoom.max,Math.max(b.zoom.min,d.scale*(t.deltaY<0?1.1:1/1.1))),n=C.getBoundingClientRect(),o=t.clientX-n.left,r=t.clientY-n.top;d.x=o-(o-d.x)*(e/d.scale),d.y=r-(r-d.y)*(e/d.scale),d.scale=e,_()},{passive:!1});C.addEventListener("mousedown",t=>{t.button===0&&(T=!1,p={sx:t.clientX,sy:t.clientY,ox:d.x,oy:d.y,moved:!1})});window.addEventListener("mousemove",t=>{if(!p)return;let e=t.clientX-p.sx,n=t.clientY-p.sy;!p.moved&&Math.hypot(e,n)<3||(p.moved=!0,d.x=p.ox+e,d.y=p.oy+n,_())});window.addEventListener("mouseup",()=>{T=!!p?.moved,p=null});var U=m("theme");for(let t of Object.keys(K))U.add(new Option(t,t));U.addEventListener("change",()=>{Q=U.value,D(),J()});m("depth").addEventListener("change",t=>{let e=t.target.value;$=e===""?void 0:Number(e),D(),y&&(g=F(y,$)),J()});m("expand-all").addEventListener("click",()=>{g.clear(),J()});m("reset-view").addEventListener("click",ne);var w=m("root");m("folder").addEventListener("change",async t=>{let e=Array.from(t.target.files??[]).filter(o=>o.name.endsWith(".json"));if(e.length===0)return;let n={};for(let o of e){let r=(o.webkitRelativePath||o.name).split("/").slice(1).join("/")||o.name;try{n[r]=JSON.parse(await o.text())}catch{n[r]=void 0}}E=Object.fromEntries(Object.entries(n).filter(([,o])=>o!==void 0)),W(Object.keys(E).sort()),N=w.value,await P()});w.addEventListener("change",async()=>{N=w.value,await P()});m("sample").addEventListener("click",async()=>{E=O,W(Object.keys(E)),N=S,w.value=S,await P()});function W(t){w.replaceChildren(...t.map(e=>new Option(e,e)))}W(Object.keys(O));D();P();})();
+</script>
+</body>
+</html>

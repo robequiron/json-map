@@ -1,0 +1,23 @@
+[
+  {
+    "id": "extends",
+    "keyPattern": "^\\$\\$(extends)$",
+    "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
+    "merge": true
+  },
+  {
+    "id": "prop-value",
+    "valuePattern": "^prop:\\s*(.+)$"
+  },
+  {
+    "id": "prop-key",
+    "keyPattern": "^(.+)prop$",
+    "valuePattern": "^(.+\\.json)$",
+    "ignoreCase": true
+  },
+  {
+    "id": "action-file",
+    "keyPattern": "^(action)File$",
+    "valuePattern": "^(.+\\.json)$"
+  }
+]

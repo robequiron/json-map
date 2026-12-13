@@ -1,0 +1,185 @@
+<header class="toolbar">
+  <h1>json-map <small>demo 0.2.0</small></h1>
+
+  <ng-container *ngIf="source === 'url'; else folderRoot">
+    <label>
+      baseUrl
+      <input class="url" [(ngModel)]="baseUrl" (keyup.enter)="loadFromUrl()" />
+    </label>
+    <label>
+      Raíz
+      <input class="root" [(ngModel)]="rootFile" (keyup.enter)="loadFromUrl()" />
+    </label>
+    <button type="button" (click)="loadFromUrl()">Cargar</button>
+  </ng-container>
+  <ng-template #folderRoot>
+    <label>
+      Raíz
+      <select [(ngModel)]="rootFile" (ngModelChange)="loadFromFolder()">
+        <option *ngFor="let f of folderFiles" [value]="f">{{ f }}</option>
+      </select>
+    </label>
+    <button type="button" (click)="loadFromUrl()">Volver al ejemplo</button>
+  </ng-template>
+
+  <label class="file">
+    Abrir carpeta de JSON…
+    <input type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
+  </label>
+
+  <span class="sep"></span>
+
+  <label>
+    Tema
+    <select [(ngModel)]="theme" (ngModelChange)="updateConfig()">
+      <option *ngFor="let t of themes" [ngValue]="t">{{ t.name }}</option>
+    </select>
+  </label>
+  <label>
+    Desplegar
+    <select [(ngModel)]="expandDepth" (ngModelChange)="updateConfig()">
+      <option [ngValue]="null">todo</option>
+      <option [ngValue]="1">1 nivel</option>
+      <option [ngValue]="2">2 niveles</option>
+    </select>
+  </label>
+  <button type="button" (click)="expandAll()">Expandir todo</button>
+  <button type="button" (click)="resetView()">Restablecer vista</button>
+  <button type="button" (click)="reload()">Recargar</button>
+
+  <span class="spacer"></span>
+  <span class="status" *ngIf="loading">Cargando…</span>
+  <span class="status" *ngIf="!loading">{{ summary }}</span>
+</header>
+
+<main [style.--panel-width]="panelWidth + 'px'" [class.resizing]="resizing">
+  <section class="map">
+    <div class="error" *ngIf="error">{{ error }}</div>
+    <jm-json-map
+      [data]="tree"
+      [config]="mapConfig"
+      [actions]="nodeActions"
+      (nodeSelect)="onNodeSelect($event)"
+      (nodeAction)="onNodeAction($event)"
+    ></jm-json-map>
+  </section>
+
+  <div
+    class="resizer"
+    title="Arrastra para cambiar el ancho · doble clic para volver al ancho inicial"
+    (mousedown)="onResizeStart($event)"
+    (dblclick)="resetPanelWidth()"
+  ></div>
+
+  <aside>
+    <h2>Última acción <code>(nodeAction)</code></h2>
+    <p class="hint" *ngIf="!lastAction">Pasa el ratón por un nodo y pulsa uno de sus botones.</p>
+    <code *ngIf="lastAction">{{ lastAction }}</code>
+
+    <h2>Nodo seleccionado <code>(nodeSelect)</code></h2>
+    <p class="hint" *ngIf="!selected">Haz clic en un nodo.</p>
+    <ng-container *ngIf="selected as node">
+      <dl>
+        <dt>Fichero</dt>
+        <dd>{{ node.file }}</dd>
+        <dt>URL</dt>
+        <dd>{{ node.url }}</dd>
+        <dt>Estado</dt>
+        <dd>{{ node.status }}</dd>
+        <dt>Nivel</dt>
+        <dd>{{ node.depth }}</dd>
+        <ng-container *ngIf="node.reference as ref">
+          <dt>Propiedad</dt>
+          <dd>{{ ref.property }}<span *ngIf="ref.rawProperty !== ref.property"> ({{ ref.rawProperty }})</span></dd>
+          <dt>Ruta en el padre</dt>
+          <dd>{{ ref.path }}</dd>
+          <dt>Regla</dt>
+          <dd>{{ ref.ruleId }}</dd>
+        </ng-container>
+      </dl>
+      <div class="viewer-title">
+        <h3>{{ node.status === 'loaded' ? 'content' : 'Detalle' }}</h3>
+        <button *ngIf="node.status === 'loaded'" type="button" class="link" (click)="expanded = 'content'">Ampliar</button>
+      </div>
+      <div class="viewer" *ngIf="node.status === 'loaded'">
+        <jv-json-viewer [value]="node.content" [defaultDepth]="2"></jv-json-viewer>
+      </div>
+      <pre *ngIf="node.status === 'error'">{{ node.error }}</pre>
+      <pre *ngIf="node.status === 'cycle'">No se ha abierto: el fichero ya está más arriba en la misma rama.</pre>
+    </ng-container>
+
+    <div class="viewer-title">
+      <h2>Input <code>[config]</code></h2>
+      <button type="button" class="link" (click)="expanded = 'config'">Ampliar</button>
+    </div>
+    <div class="viewer viewer--small">
+      <jv-json-viewer [value]="configPreview" [defaultDepth]="3" [searchable]="false"></jv-json-viewer>
+    </div>
+
+    <div class="viewer-title">
+      <h2>Reglas <code>rules</code></h2>
+      <span>
+        <button type="button" class="link" (click)="rulesViewer.edit()">Editar</button>
+        ·
+        <button type="button" class="link" (click)="resetRules()">Restaurar</button>
+        ·
+        <button type="button" class="link" (click)="expanded = 'rules'">Ampliar</button>
+      </span>
+    </div>
+    <p class="hint">
+      Se leen de <code>{{ rulesUrl }}</code> y se pasan al servicio:
+      <code>loadTree(raíz, {{ '{' }} baseUrl, rules {{ '}' }})</code>. Puedes probar cambios aquí (Editar y Ctrl/⌘ + Enter);
+      para que se queden, cámbialos en el fichero. Restaurar vuelve a leer el fichero.
+    </p>
+    <div class="error-inline" *ngIf="rulesError">{{ rulesError }}</div>
+    <div class="viewer viewer--small">
+      <jv-json-viewer
+        #rulesViewer
+        [value]="rules"
+        [defaultDepth]="2"
+        [searchable]="false"
+        [editable]="true"
+        (valueEdit)="onRulesEdit($event)"
+      ></jv-json-viewer>
+    </div>
+  </aside>
+</main>
+
+<!-- Visor ampliado a pantalla completa -->
+<div class="overlay" *ngIf="expanded" (click)="expanded = null">
+  <div class="overlay__panel" (click)="$event.stopPropagation()">
+    <header class="overlay__header">
+      <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
+      <strong *ngIf="expanded === 'config'">Input [config]</strong>
+      <strong *ngIf="expanded === 'rules'">Reglas</strong>
+      <strong *ngIf="expanded === 'edit'">Editar {{ selected?.file }}</strong>
+      <span class="hint" *ngIf="expanded === 'edit'">Ctrl/⌘ + Enter aplica · los cambios se quedan en memoria, no en el fichero</span>
+      <span class="spacer"></span>
+      <span class="hint">Esc para cerrar</span>
+      <button type="button" (click)="expanded = null">Cerrar</button>
+    </header>
+    <div class="overlay__body">
+      <jv-json-viewer
+        *ngIf="expanded === 'content'"
+        [value]="selected?.content"
+        [defaultDepth]="3"
+      ></jv-json-viewer>
+      <jv-json-viewer *ngIf="expanded === 'config'" [value]="configPreview" [defaultDepth]="5"></jv-json-viewer>
+      <jv-json-viewer
+        *ngIf="expanded === 'edit'"
+        #editViewer
+        [value]="selected?.content"
+        [defaultDepth]="3"
+        [editable]="true"
+        (valueEdit)="onContentEdit($event)"
+      ></jv-json-viewer>
+      <jv-json-viewer
+        *ngIf="expanded === 'rules'"
+        [value]="rules"
+        [defaultDepth]="3"
+        [editable]="true"
+        (valueEdit)="onRulesEdit($event)"
+      ></jv-json-viewer>
+    </div>
+  </div>
+</div>

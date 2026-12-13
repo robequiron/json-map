@@ -1,0 +1,31 @@
+[
+  {
+    "name": "view",
+    "icon": "pi pi-eye",
+    "title": "Ver el JSON a pantalla completa",
+    "statuses": [
+      "loaded"
+    ]
+  },
+  {
+    "name": "edit",
+    "icon": "pi pi-pencil",
+    "title": "Editar el JSON",
+    "statuses": [
+      "loaded"
+    ]
+  },
+  {
+    "name": "copy",
+    "icon": "pi pi-copy",
+    "title": "Copiar el nombre del fichero"
+  },
+  {
+    "name": "compose",
+    "icon": "pi pi-external-link",
+    "title": "Abrir el JSON completo (con todos sus hijos) en otra pestaña",
+    "statuses": [
+      "loaded"
+    ]
+  }
+]

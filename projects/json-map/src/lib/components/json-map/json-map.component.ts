@@ -1,0 +1,440 @@
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+} from '@angular/core';
+import { resolveMapConfig, themeToCssVars } from '../../core/map-config';
+import { computeLayout, initialCollapsed } from '../../core/tree-layout';
+import { JmNode } from '../../models/json-node.model';
+import { JmNodeAction, JmNodeActionEvent } from '../../models/node-action.model';
+import { JmMapConfig, JmResolvedMapConfig } from '../../models/map-config.model';
+import {
+  JmDragState,
+  JmLayout,
+  JmLayoutEdge,
+  JmLayoutNode,
+  JmNavButton,
+  JmNodeToggleEvent,
+} from '../../models/map-layout.model';
+
+/** Movimiento mínimo (px) para que un arrastre no cuente como clic. */
+const DRAG_THRESHOLD = 3;
+const ZOOM_STEP = 1.1;
+/** Separación entre los centros de los botones de acción, en px. */
+const ACTION_SPACING = 26;
+/** Máximo de acciones por item. Si se configuran más, se usan las primeras y se avisa en la consola. */
+export const JM_MAX_NODE_ACTIONS = 4;
+
+/** Tiempo de gracia al salir de un item, para poder llegar con el ratón a sus botones (ms). */
+const HOVER_LEAVE_DELAY = 120;
+
+const NAV_FOCUS: JmNavButton = { id: 'focus', text: '→', title: 'Ver desde aquí' };
+const NAV_HOME: JmNavButton = { id: 'home', text: '⌂', title: 'Volver a la raíz' };
+
+/**
+ * Pinta el árbol de ficheros JSON como un mapa de nodos.
+ *
+ * El árbol se carga fuera (con `JsonTreeLoaderService`) y se pasa por `data`.
+ * Los estilos, medidas y zoom se pasan por `config`; lo que no se pase usa el valor por defecto.
+ * Las acciones que aparecen encima de cada nodo al pasar el ratón se pasan por `actions`.
+ */
+@Component({
+  selector: 'jm-json-map',
+  templateUrl: './json-map.component.html',
+  styleUrls: ['./json-map.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class JsonMapComponent implements OnChanges {
+  /** Árbol que devuelve `JsonTreeLoaderService.loadTree(...)`. */
+  @Input() data: JmNode | null = null;
+  /** Tema, medidas y zoom. */
+  @Input() config: JmMapConfig | null = null;
+  /** Botones (máximo 4) que aparecen encima de un item al pasar el ratón. Al pulsarlos se emite `nodeAction`. */
+  @Input() actions: JmNodeAction[] = [];
+  /** Muestra el buscador de ficheros en la esquina superior izquierda. */
+  @Input() searchable = true;
+  /** Texto de ayuda de la caja de búsqueda. */
+  @Input() searchPlaceholder = 'Buscar fichero';
+  /** Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". */
+  @Input() navigable = true;
+
+  /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
+  @Output() readonly nodeSelect = new EventEmitter<JmNode>();
+  /** Se emite al plegar o desplegar un nodo. */
+  @Output() readonly nodeToggle = new EventEmitter<JmNodeToggleEvent>();
+  /** Se emite al pulsar una de las `actions` de un nodo, con la acción y el nodo. */
+  @Output() readonly nodeAction = new EventEmitter<JmNodeActionEvent>();
+  /** Se emite al cambiar la raíz mostrada: el item elegido, o null al volver a la raíz del árbol. */
+  @Output() readonly rootChange = new EventEmitter<JmNode | null>();
+
+  layout: JmLayout | null = null;
+  selectedId: string | null = null;
+  scale = 1;
+  translateX = 0;
+  translateY = 0;
+  /** Texto buscado. */
+  searchText = '';
+  /** Ids de los items cuyo nombre de fichero contiene el texto buscado, en orden del árbol. */
+  matches: string[] = [];
+  /** Posición del resultado actual dentro de `matches`. */
+  currentMatch = 0;
+  /** Id del item que se está usando como raíz, o null si se muestra el árbol completo. */
+  viewRootId: string | null = null;
+
+  private matchSet = new Set<string>();
+  private hoveredId: string | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private resolved: JmResolvedMapConfig = resolveMapConfig();
+  private collapsed = new Set<string>();
+  private drag: JmDragState | null = null;
+  private suppressClick = false;
+
+  constructor(private readonly host: ElementRef<HTMLElement>, private readonly cdr: ChangeDetectorRef) {}
+
+  get transform(): string {
+    return `translate(${this.translateX} ${this.translateY}) scale(${this.scale})`;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['actions'] && (this.actions?.length ?? 0) > JM_MAX_NODE_ACTIONS) {
+      console.warn(
+        `[json-map] Se han configurado ${this.actions.length} acciones y el máximo es ${JM_MAX_NODE_ACTIONS}. ` +
+          `Solo se muestran las ${JM_MAX_NODE_ACTIONS} primeras.`,
+        this.actions,
+      );
+    }
+    const previousDepth = this.resolved.layout.initialExpandDepth;
+    if (changes['config']) {
+      this.resolved = resolveMapConfig(this.config);
+      this.applyTheme();
+    }
+    if (changes['data'] && this.data) {
+      this.viewRootId = null;
+      this.collapsed = initialCollapsed(this.data, this.resolved.layout.initialExpandDepth);
+      this.selectedId = null;
+      this.resetView();
+      if (this.searchText) {
+        this.search(this.searchText);
+        return;
+      }
+    } else if (this.data && this.resolved.layout.initialExpandDepth !== previousDepth) {
+      // Ha cambiado initialExpandDepth en config: se vuelve a plegar según el nuevo valor.
+      this.collapsed = initialCollapsed(this.data, this.resolved.layout.initialExpandDepth);
+    }
+    this.relayout();
+  }
+
+  /** Vuelve al zoom 100 % y a la posición inicial. */
+  resetView(): void {
+    this.scale = 1;
+    this.translateX = 0;
+    this.translateY = 0;
+  }
+
+  /** Despliega todos los nodos. */
+  expandAll(): void {
+    this.collapsed.clear();
+    this.relayout();
+  }
+
+  onNodeClick(item: JmLayoutNode, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.suppressClick) {
+      return;
+    }
+    this.selectedId = item.node.id;
+    this.nodeSelect.emit(item.node);
+  }
+
+  onToggle(item: JmLayoutNode, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.suppressClick) {
+      return;
+    }
+    const collapsed = !this.collapsed.has(item.node.id);
+    if (collapsed) {
+      this.collapsed.add(item.node.id);
+    } else {
+      this.collapsed.delete(item.node.id);
+    }
+    this.relayout();
+    this.nodeToggle.emit({ node: item.node, collapsed });
+  }
+
+  /**
+   * Busca items cuyo nombre de fichero contenga `text` (sin distinguir mayúsculas).
+   * Despliega los nodos que esconden los resultados y centra el mapa en el primero.
+   */
+  search(text: string): void {
+    this.searchText = text;
+    const term = text.trim().toLowerCase();
+    this.matches = [];
+    const root = this.viewRoot;
+    if (term && root) {
+      const walk = (node: JmNode, ancestors: string[]): void => {
+        if (node.file.toLowerCase().includes(term)) {
+          this.matches.push(node.id);
+          ancestors.forEach((id) => this.collapsed.delete(id));
+        }
+        node.children.forEach((child) => walk(child, [...ancestors, node.id]));
+      };
+      walk(root, []);
+    }
+    this.matchSet = new Set(this.matches);
+    this.currentMatch = 0;
+    this.relayout();
+    this.focusCurrentMatch();
+  }
+
+  /** Va al resultado siguiente (1) o al anterior (-1). */
+  goToMatch(step: 1 | -1): void {
+    if (this.matches.length === 0) {
+      return;
+    }
+    this.currentMatch = (this.currentMatch + step + this.matches.length) % this.matches.length;
+    this.focusCurrentMatch();
+  }
+
+  clearSearch(): void {
+    this.search('');
+  }
+
+  isMatch(item: JmLayoutNode): boolean {
+    return this.matchSet.has(item.node.id);
+  }
+
+  isCurrentMatch(item: JmLayoutNode): boolean {
+    return this.matches.length > 0 && this.matches[this.currentMatch] === item.node.id;
+  }
+
+  /** Item bajo el ratón, con su posición actual; sus botones se pintan en la capa superior. */
+  get hoveredItem(): JmLayoutNode | null {
+    if (!this.hoveredId || !this.layout) {
+      return null;
+    }
+    return this.layout.nodes.find((n) => n.node.id === this.hoveredId) ?? null;
+  }
+
+  onItemEnter(item: JmLayoutNode): void {
+    this.cancelItemLeave();
+    this.hoveredId = item.node.id;
+  }
+
+  /** Oculta los botones un momento después de salir, por si el ratón va hacia ellos. */
+  onItemLeave(): void {
+    this.cancelItemLeave();
+    this.leaveTimer = setTimeout(() => {
+      this.hoveredId = null;
+      this.leaveTimer = null;
+      this.cdr.markForCheck();
+    }, HOVER_LEAVE_DELAY);
+  }
+
+  cancelItemLeave(): void {
+    if (this.leaveTimer) {
+      clearTimeout(this.leaveTimer);
+      this.leaveTimer = null;
+    }
+  }
+
+  /** Raíz que se está mostrando: el item elegido con "Ver desde aquí" o la raíz del árbol. */
+  get viewRoot(): JmNode | null {
+    if (!this.data || !this.viewRootId) {
+      return this.data;
+    }
+    return findNode(this.data, this.viewRootId) ?? this.data;
+  }
+
+  /** Muestra solo la rama que empieza en `node`, que pasa a ser la raíz del mapa. */
+  setRoot(node: JmNode): void {
+    this.viewRootId = node.id;
+    this.collapsed.delete(node.id);
+    this.afterRootChange();
+    this.rootChange.emit(node);
+  }
+
+  /** Vuelve a mostrar el árbol completo. */
+  resetRoot(): void {
+    if (this.viewRootId === null) {
+      return;
+    }
+    this.viewRootId = null;
+    this.afterRootChange();
+    this.rootChange.emit(null);
+  }
+
+  /** Botones de navegación de un item: "Ver desde aquí" si tiene hijos y no es ya la raíz, y "Volver a la raíz" si se está viendo una rama. */
+  navFor(item: JmLayoutNode): JmNavButton[] {
+    if (!this.navigable) {
+      return [];
+    }
+    const buttons: JmNavButton[] = [];
+    if (item.hasChildren && !item.isRoot) {
+      buttons.push(NAV_FOCUS);
+    }
+    if (this.viewRootId !== null) {
+      buttons.push(NAV_HOME);
+    }
+    return buttons;
+  }
+
+  onNavClick(button: JmNavButton, item: JmLayoutNode, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.suppressClick) {
+      return;
+    }
+    if (button.id === 'focus') {
+      this.setRoot(item.node);
+    } else {
+      this.resetRoot();
+    }
+  }
+
+  /** Posición del botón `index` de `count`, centrados debajo del item. */
+  navTransform(item: JmLayoutNode, index: number, count: number): string {
+    const x = item.width / 2 + (index - (count - 1) / 2) * ACTION_SPACING;
+    return `translate(${x} ${item.height + 16})`;
+  }
+
+  onActionClick(action: JmNodeAction, item: JmLayoutNode, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.suppressClick) {
+      return;
+    }
+    this.nodeAction.emit({ action, node: item.node });
+  }
+
+  /** Acciones que se muestran en un item: las primeras JM_MAX_NODE_ACTIONS, filtradas por su estado. */
+  actionsFor(item: JmLayoutNode): JmNodeAction[] {
+    return (this.actions ?? [])
+      .slice(0, JM_MAX_NODE_ACTIONS)
+      .filter((a) => !a.statuses || a.statuses.includes(item.node.status));
+  }
+
+  /** Posición del botón `index` de `count`, centrados encima del nodo. */
+  actionTransform(item: JmLayoutNode, index: number, count: number): string {
+    const x = item.width / 2 + (index - (count - 1) / 2) * ACTION_SPACING;
+    return `translate(${x} -16)`;
+  }
+
+  /** Ancho de la zona invisible que mantiene visibles las acciones al subir el ratón hacia ellas. */
+  actionsHitWidth(item: JmLayoutNode, count: number): number {
+    return Math.max(item.width, count * ACTION_SPACING);
+  }
+
+  onWheel(event: WheelEvent): void {
+    if (!this.resolved.zoom.enabled) {
+      return;
+    }
+    event.preventDefault();
+    const { min, max } = this.resolved.zoom;
+    const next = Math.min(max, Math.max(min, this.scale * (event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP)));
+    // Mantiene fijo el punto que está bajo el ratón.
+    const rect = (event.currentTarget as Element).getBoundingClientRect();
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    this.translateX = px - (px - this.translateX) * (next / this.scale);
+    this.translateY = py - (py - this.translateY) * (next / this.scale);
+    this.scale = next;
+  }
+
+  onPanStart(event: MouseEvent): void {
+    if (!this.resolved.zoom.enabled || event.button !== 0) {
+      return;
+    }
+    this.suppressClick = false;
+    this.drag = { startX: event.clientX, startY: event.clientY, originX: this.translateX, originY: this.translateY, moved: false };
+  }
+
+  @HostListener('window:mousemove', ['$event'])
+  onPanMove(event: MouseEvent): void {
+    if (!this.drag) {
+      return;
+    }
+    const dx = event.clientX - this.drag.startX;
+    const dy = event.clientY - this.drag.startY;
+    if (!this.drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
+      return;
+    }
+    this.drag.moved = true;
+    this.translateX = this.drag.originX + dx;
+    this.translateY = this.drag.originY + dy;
+  }
+
+  @HostListener('window:mouseup')
+  onPanEnd(): void {
+    // Si ha habido arrastre, el clic que llega justo después no selecciona nodos.
+    this.suppressClick = !!this.drag?.moved;
+    this.drag = null;
+  }
+
+  trackNode(_: number, item: JmLayoutNode): string {
+    return item.node.id;
+  }
+
+  trackEdge(_: number, item: JmLayoutEdge): string {
+    return item.id;
+  }
+
+  trackAction(_: number, action: JmNodeAction): string {
+    return action.name;
+  }
+
+  trackNav(_: number, button: JmNavButton): string {
+    return button.id;
+  }
+
+  /** Centra el mapa en el resultado actual, sin cambiar el zoom. */
+  private focusCurrentMatch(): void {
+    const id = this.matches[this.currentMatch];
+    const item = this.layout?.nodes.find((n) => n.node.id === id);
+    if (!item) {
+      return;
+    }
+    const rect = this.host.nativeElement.getBoundingClientRect();
+    this.translateX = rect.width / 2 - (item.x + item.width / 2) * this.scale;
+    this.translateY = rect.height / 2 - (item.y + item.height / 2) * this.scale;
+  }
+
+  private relayout(): void {
+    const root = this.viewRoot;
+    this.layout = root ? computeLayout(root, this.resolved.layout, this.collapsed, this.resolved.theme.fontSize) : null;
+  }
+
+  private afterRootChange(): void {
+    this.resetView();
+    if (this.searchText) {
+      this.search(this.searchText);
+    } else {
+      this.relayout();
+    }
+  }
+
+  private applyTheme(): void {
+    const style = this.host.nativeElement.style;
+    for (const [name, value] of Object.entries(themeToCssVars(this.resolved.theme))) {
+      style.setProperty(name, value);
+    }
+  }
+}
+
+/** Busca un nodo por id en el árbol. */
+function findNode(node: JmNode, id: string): JmNode | null {
+  if (node.id === id) {
+    return node;
+  }
+  for (const child of node.children) {
+    const found = findNode(child, id);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>json-map demo</title>
+<style>
+  /* Estilos de la página de demo */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; color: #1e293b; background: #e2e8f0;
+    display: grid; grid-template-rows: auto 1fr; height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+    padding: 10px 16px; background: #fff; border-bottom: 1px solid #cbd5e1;
+  }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header h1 small { font-weight: 400; color: #64748b; }
+  label { display: inline-flex; align-items: center; gap: 6px; color: #475569; }
+  select, button, .file {
+    font: inherit; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: #fff; color: #1e293b; cursor: pointer;
+  }
+  button:hover, .file:hover { background: #f1f5f9; }
+  .file input { display: none; }
+  .spacer { flex: 1; }
+  #summary, #zoom-label { color: #64748b; font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  #map { min-height: 0; }
+  aside {
+    background: #fff; border-left: 1px solid #cbd5e1; overflow: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; margin: 0; }
+  aside h3 { font-size: 12px; color: #64748b; margin: 8px 0 4px; font-family: ui-monospace, Menlo, monospace; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  dt { color: #64748b; }
+  dd { margin: 0; font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+  pre {
+    margin: 0; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    font-size: 12px; overflow: auto; max-height: 45vh;
+  }
+  .hint { color: #64748b; margin: 0; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; }
+    aside { border-left: 0; border-top: 1px solid #cbd5e1; }
+  }
+
+  /* Estilos del componente <jm-json-map>, copiados de json-map.component.scss */
+  #map { /*COMPONENT_HOST*/ }
+  /*COMPONENT_CSS*/
+</style>
+</head>
+<body>
+<header>
+  <h1>json-map <small>demo 0.2.0</small></h1>
+  <label>Raíz <select id="root"></select></label>
+  <label class="file">Abrir carpeta de JSON… <input id="folder" type="file" webkitdirectory multiple></label>
+  <button id="sample" type="button">Ejemplo</button>
+  <label>Tema <select id="theme"></select></label>
+  <label>Desplegar
+    <select id="depth">
+      <option value="">todo</option>
+      <option value="1">1 nivel</option>
+      <option value="2">2 niveles</option>
+    </select>
+  </label>
+  <button id="expand-all" type="button">Expandir todo</button>
+  <button id="reset-view" type="button">Restablecer vista</button>
+  <span id="zoom-label">100 %</span>
+  <span class="spacer"></span>
+  <span id="summary"></span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <h2>Nodo seleccionado</h2>
+    <div id="detail"></div>
+    <h2>Input config</h2>
+    <pre id="config-code"></pre>
+  </aside>
+</main>
+<script>/*DEMO_JS*/</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<div class="jm-search" *ngIf="searchable">
+  <input
+    class="jm-search__input"
+    type="search"
+    [placeholder]="searchPlaceholder"
+    [value]="searchText"
+    (input)="search($any($event.target).value)"
+    (keydown.enter)="goToMatch(1)"
+    (keydown.shift.enter)="goToMatch(-1)"
+    (keydown.escape)="clearSearch()"
+  />
+  <ng-container *ngIf="searchText.trim()">
+    <span class="jm-search__count">{{ matches.length ? currentMatch + 1 + ' de ' + matches.length : 'Sin resultados' }}</span>
+    <button type="button" class="jm-search__btn" title="Anterior (Mayús + Enter)" [disabled]="!matches.length" (click)="goToMatch(-1)">‹</button>
+    <button type="button" class="jm-search__btn" title="Siguiente (Enter)" [disabled]="!matches.length" (click)="goToMatch(1)">›</button>
+  </ng-container>
+</div>
+
+<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" (wheel)="onWheel($event)" (mousedown)="onPanStart($event)">
+  <g *ngIf="layout" [attr.transform]="transform">
+    <!-- Líneas, debajo de los nodos -->
+    <g *ngFor="let edge of layout.edges; trackBy: trackEdge" class="jm-edge" [ngClass]="'jm-edge--' + edge.status">
+      <path class="jm-edge__line" [attr.d]="edge.path"></path>
+      <text class="jm-edge__label" [attr.x]="edge.labelX" [attr.y]="edge.labelY" text-anchor="end">{{ edge.label }}</text>
+    </g>
+
+    <!-- Nodos -->
+    <g
+      *ngFor="let item of layout.nodes; trackBy: trackNode"
+      class="jm-node"
+      [ngClass]="'jm-node--' + item.node.status"
+      [class.jm-node--root]="item.isRoot"
+      [class.jm-node--internal]="item.node.internal"
+      [class.jm-node--selected]="item.node.id === selectedId"
+      [class.jm-node--match]="isMatch(item)"
+      [class.jm-node--current-match]="isCurrentMatch(item)"
+      [attr.transform]="'translate(' + item.x + ' ' + item.y + ')'"
+      (click)="onNodeClick(item, $event)"
+      (mouseenter)="onItemEnter(item)"
+      (mouseleave)="onItemLeave()"
+    >
+      <title>{{ item.tooltip }}</title>
+      <rect class="jm-node__box" [attr.width]="item.width" [attr.height]="item.height"></rect>
+      <text class="jm-node__label" [attr.x]="item.width / 2" [attr.y]="item.height / 2">{{ item.label }}</text>
+
+      <g
+        *ngIf="item.hasChildren"
+        class="jm-toggle"
+        [attr.transform]="'translate(' + item.width + ' ' + item.height / 2 + ')'"
+        (click)="onToggle(item, $event)"
+      >
+        <circle class="jm-toggle__circle" r="8"></circle>
+        <text class="jm-toggle__sign">{{ item.collapsed ? '+' : '−' }}</text>
+      </g>
+    </g>
+
+    <!--
+      Botones del item bajo el ratón (acciones arriba, navegación abajo). Se pintan en una capa
+      aparte, después de todos los items, para que ningún item vecino los tape.
+    -->
+    <g
+      *ngIf="hoveredItem as item"
+      class="jm-overlay"
+      [attr.transform]="'translate(' + item.x + ' ' + item.y + ')'"
+      (mouseenter)="cancelItemLeave()"
+      (mouseleave)="onItemLeave()"
+    >
+      <!-- Acciones, encima del item -->
+      <g class="jm-actions" *ngIf="actionsFor(item) as acts">
+        <ng-container *ngIf="acts.length">
+          <rect
+            class="jm-actions__hit"
+            [attr.x]="(item.width - actionsHitWidth(item, acts.length)) / 2"
+            y="-30"
+            [attr.width]="actionsHitWidth(item, acts.length)"
+            height="30"
+          ></rect>
+          <g
+            *ngFor="let action of acts; let i = index; trackBy: trackAction"
+            class="jm-action"
+            [attr.transform]="actionTransform(item, i, acts.length)"
+            (click)="onActionClick(action, item, $event)"
+          >
+            <title>{{ action.title || action.name }}</title>
+            <circle class="jm-action__circle" r="11"></circle>
+            <foreignObject *ngIf="action.icon; else textIcon" x="-11" y="-11" width="22" height="22">
+              <div class="jm-action__icon"><i [class]="action.icon"></i></div>
+            </foreignObject>
+            <ng-template #textIcon>
+              <text class="jm-action__text">{{ action.text || action.name.charAt(0) }}</text>
+            </ng-template>
+          </g>
+        </ng-container>
+      </g>
+
+      <!-- Navegación, debajo del item -->
+      <g class="jm-actions jm-nav" *ngIf="navFor(item) as navs">
+        <ng-container *ngIf="navs.length">
+          <rect
+            class="jm-actions__hit"
+            [attr.x]="(item.width - actionsHitWidth(item, navs.length)) / 2"
+            [attr.y]="item.height"
+            [attr.width]="actionsHitWidth(item, navs.length)"
+            height="30"
+          ></rect>
+          <g
+            *ngFor="let button of navs; let i = index; trackBy: trackNav"
+            class="jm-action"
+            [attr.transform]="navTransform(item, i, navs.length)"
+            (click)="onNavClick(button, item, $event)"
+          >
+            <title>{{ button.title }}</title>
+            <circle class="jm-action__circle" r="11"></circle>
+            <text class="jm-action__text jm-nav__text">{{ button.text }}</text>
+          </g>
+        </ng-container>
+      </g>
+
+    </g>
+  </g>
+</svg>

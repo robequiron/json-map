@@ -1,0 +1,12 @@
+[
+  {
+    "type": "COMBO",
+    "label": "Estado clínico",
+    "fhirpath": "clinicalStatus.coding[0].code"
+  },
+  {
+    "type": "COMBO",
+    "label": "Categoría",
+    "fhirpath": "category[0].coding[0].code"
+  }
+]

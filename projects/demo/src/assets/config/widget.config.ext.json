@@ -1,0 +1,7 @@
+{
+  "config": {
+    "column": "prop:widget.condition.column.json",
+    "filter": "prop:widget.condition.filter.json",
+    "action": "prop:widget.condition.action.json"
+  }
+}

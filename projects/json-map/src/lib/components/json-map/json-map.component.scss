@@ -1,0 +1,252 @@
+// Todos los colores y medidas salen de variables CSS --jm-*, que el componente
+// rellena a partir del tema (input `config.theme`). También se pueden sobrescribir desde CSS.
+
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  position: relative;
+  background: var(--jm-background);
+  font-family: var(--jm-font-family);
+  overflow: hidden;
+}
+
+.jm-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+// Líneas
+.jm-edge__line {
+  fill: none;
+  stroke: var(--jm-line-color);
+  stroke-width: var(--jm-line-width);
+}
+
+.jm-edge__label {
+  fill: var(--jm-label-color);
+  font-size: var(--jm-label-font-size);
+}
+
+.jm-edge--cycle .jm-edge__line,
+.jm-edge--error .jm-edge__line {
+  stroke-dasharray: 4 4;
+}
+
+.jm-edge--error .jm-edge__line {
+  stroke: var(--jm-error-border);
+}
+
+// Nodos
+.jm-node {
+  cursor: pointer;
+}
+
+.jm-node__box {
+  fill: var(--jm-node-background);
+  stroke: var(--jm-node-border);
+  stroke-width: var(--jm-border-width);
+  rx: var(--jm-node-radius);
+  ry: var(--jm-node-radius);
+  transition: stroke 0.15s;
+}
+
+.jm-node__label {
+  fill: var(--jm-node-text);
+  font-size: var(--jm-font-size);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.jm-node:hover .jm-node__box {
+  stroke: var(--jm-selected-border);
+}
+
+.jm-node--root {
+  .jm-node__box {
+    fill: var(--jm-root-background);
+    stroke: var(--jm-root-border);
+  }
+  .jm-node__label {
+    fill: var(--jm-root-text);
+    font-weight: 600;
+  }
+}
+
+.jm-node--internal .jm-node__box {
+  fill: var(--jm-internal-background);
+  stroke: var(--jm-internal-border);
+}
+
+.jm-node--error .jm-node__box {
+  fill: var(--jm-error-background);
+  stroke: var(--jm-error-border);
+}
+
+.jm-node--cycle .jm-node__box,
+.jm-node--max-depth .jm-node__box {
+  fill: var(--jm-cycle-background);
+  stroke: var(--jm-cycle-border);
+  stroke-dasharray: 4 3;
+}
+
+.jm-node--selected .jm-node__box {
+  stroke: var(--jm-selected-border);
+  stroke-width: calc(var(--jm-border-width) * 2);
+}
+
+// Botón plegar/desplegar
+.jm-toggle__circle {
+  fill: var(--jm-toggle-background);
+  stroke: var(--jm-node-border);
+  stroke-width: var(--jm-border-width);
+}
+
+.jm-toggle__sign {
+  fill: var(--jm-node-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+// Botones del item bajo el ratón: se pintan en la capa .jm-overlay, encima de todo
+.jm-overlay {
+  animation: jm-fade-in 0.12s ease-out;
+}
+
+@keyframes jm-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+// Zona invisible entre el item y los botones, para que no desaparezcan al mover el ratón hacia ellos
+.jm-actions__hit {
+  fill: transparent;
+}
+
+.jm-action {
+  cursor: pointer;
+
+  &:hover .jm-action__circle {
+    fill: var(--jm-action-hover-background);
+    stroke: var(--jm-action-hover-background);
+  }
+
+  &:hover .jm-action__text,
+  &:hover .jm-action__icon {
+    fill: var(--jm-action-hover-icon);
+    color: var(--jm-action-hover-icon);
+  }
+}
+
+.jm-action__circle {
+  fill: var(--jm-action-background);
+  stroke: var(--jm-action-border);
+  stroke-width: var(--jm-border-width);
+  transition: fill 0.12s;
+}
+
+.jm-action__text {
+  fill: var(--jm-action-icon);
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.jm-action__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--jm-action-icon);
+  pointer-events: none;
+}
+
+// Buscador
+.jm-search {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--jm-node-background);
+  border: var(--jm-border-width) solid var(--jm-node-border);
+  border-radius: var(--jm-node-radius);
+  font-family: var(--jm-font-family);
+  font-size: var(--jm-label-font-size);
+  color: var(--jm-node-text);
+}
+
+.jm-search__input {
+  width: 180px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--jm-font-size);
+  color: var(--jm-node-text);
+}
+
+.jm-search__count {
+  color: var(--jm-label-color);
+  white-space: nowrap;
+}
+
+.jm-search__btn {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--jm-node-text);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// Resultados: los items que coinciden se resaltan y el resto se atenúa
+.jm-canvas--searching {
+  .jm-node:not(.jm-node--match),
+  .jm-edge {
+    opacity: 0.35;
+  }
+}
+
+.jm-node--match .jm-node__box {
+  fill: var(--jm-match-background);
+  stroke: var(--jm-match-border);
+}
+
+.jm-node--match .jm-node__label {
+  fill: var(--jm-node-text);
+}
+
+.jm-node--current-match .jm-node__box {
+  stroke-width: calc(var(--jm-border-width) * 2.5);
+}
+
+// Botones de navegación (debajo del item)
+.jm-nav__text {
+  font-size: 13px;
+}

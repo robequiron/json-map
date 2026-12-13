@@ -1,0 +1,19 @@
+{
+  "wcList": [
+    [
+      {
+        "widgetprop": "widget.config.resoruce.json"
+      },
+      {
+        "widgetprop": "widget.config.condition.json"
+      },
+      {
+        "widgetprop": "widget.config.observation.json"
+      },
+      {
+        "widgetprop": "widget.config.questionnaire.json"
+      }
+    ],
+    []
+  ]
+}

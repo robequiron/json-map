@@ -1,0 +1,58 @@
+[
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "NORMAL",
+        "fhirpath": "code.coding[0].display",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "LABEL",
+        "fhirpath": "clinicalStatus.coding[0].code",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "DAY",
+        "fhirpath": "onsetDateTime",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "DAY",
+        "fhirpath": "recordedDate",
+        "visible": true
+      }
+    ]
+  }
+]

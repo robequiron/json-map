@@ -1,0 +1,14 @@
+[
+  {
+    "type": "VIEW",
+    "icon": "pi pi-eye"
+  },
+  {
+    "type": "EDIT",
+    "icon": "pi pi-pencil"
+  },
+  {
+    "type": "FILL",
+    "icon": "pi pi-file-edit"
+  }
+]
