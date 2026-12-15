@@ -15,6 +15,10 @@ El árbol se carga fuera del componente y se le pasa por input, así cada pieza 
 
 Es un workspace de Angular 15 con dos proyectos: la librería (`projects/json-map`) y una app de demo (`projects/demo`).
 
+**Versiones:** el workspace usa **Angular 15.1.1** fijo (`@angular/*`, `@angular/cli` y `@angular-devkit/build-angular` en `15.1.1`, `ng-packagr` 15.1.2 y TypeScript ~4.9.4). La librería publicada pide `^15.0.0`, así que sirve en cualquier aplicación Angular 15. Node 14, 16 o 18.
+
+El fichero `.npmrc` lleva `legacy-peer-deps=true` porque `@robequiron/json-viewer` 1.1.0, que solo usa la demo, declara Angular `^15.2.0`. Se puede quitar cuando json-viewer declare `^15.0.0`.
+
 ```bash
 npm install
 npm start            # arranca la demo en http://localhost:4200
