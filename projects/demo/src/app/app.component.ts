@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { csvToDocuments } from './csv-import';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmMapConfig,
@@ -46,6 +47,8 @@ export class AppComponent implements OnInit {
   @ViewChild('contentViewer') contentViewer?: JsonViewerComponent;
   /** Selector de carpeta oculto que abre Archivo → Abrir carpeta de JSON…. */
   @ViewChild('folderInput') folderInput?: ElementRef<HTMLInputElement>;
+  /** Selector de fichero oculto que abre Archivo → Importar CSV…. */
+  @ViewChild('csvInput') csvInput?: ElementRef<HTMLInputElement>;
 
   readonly themes = DEMO_THEMES;
   /** Origen de los JSON: una URL (servidor o assets) o una carpeta del ordenador. */
@@ -262,6 +265,29 @@ export class AppComponent implements OnInit {
     this.loadFromFolder();
   }
 
+  /**
+   * Importa la configuración del servidor desde un CSV (una fila por fichero, el JSON escapado en una
+   * columna) y muestra todos los ficheros con la raíz virtual "#". PROVISIONAL: ver csv-import.ts.
+   */
+  async onCsvSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    const contents = csvToDocuments(await file.text(), this.documentNameKey, this.documentValueKey);
+    if (Object.keys(contents).length === 0) {
+      this.setError(new Error(`El CSV ${file.name} no tiene ficheros que se puedan leer (mira la consola).`));
+      return;
+    }
+    this.folderContents = contents;
+    this.folderFiles = Object.keys(contents).sort();
+    this.rootFile = this.folderFiles.includes(this.rootFile) ? this.rootFile : this.folderFiles[0];
+    this.source = 'folder';
+    this.loadAll();
+  }
+
   /** Igual que el servicio, pero leyendo de la carpeta en lugar de por HTTP. */
   loadFromFolder(): void {
     this.startLoading();
@@ -366,6 +392,7 @@ export class AppComponent implements OnInit {
         submenu: [
           { label: 'Cargar desde la URL…', click: () => this.openConnection() },
           { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
+          { label: 'Importar CSV…', click: () => this.csvInput?.nativeElement.click() },
           { label: 'Todos los JSON (#)', click: () => this.loadAll() },
           { type: 'separator' },
           { label: 'Exportar a PDF…', click: () => this.exportPdf() },

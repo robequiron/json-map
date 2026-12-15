@@ -51,6 +51,8 @@
 
   <!-- Selector de carpeta oculto: lo abre Archivo → Abrir carpeta de JSON… -->
   <input #folderInput class="hidden-input" type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
+  <!-- Selector de CSV oculto: lo abre Archivo → Importar CSV… -->
+  <input #csvInput class="hidden-input" type="file" accept=".csv,text/csv" (change)="onCsvSelected($event)" />
 
   <span class="spacer"></span>
   <span class="status" *ngIf="loading">Cargando…</span>

@@ -286,6 +286,25 @@ En la demo, el botón **Todos (#)** usa `assets/documents.json` (una respuesta d
 
 `documents.json` se genera a partir de `assets/config` con `projects/demo/scripts/build-documents.mjs`, que se ejecuta solo antes de cada `npm start` o a mano con `npm run demo:documents` si añades o cambias un JSON con la demo arrancada. Los ficheros que no son JSON válidos (por ejemplo, uno vacío) se dejan fuera con un aviso.
 
+### Importar la configuración desde CSV (provisional)
+
+En la demo, **Archivo → Importar CSV…** lee un CSV del ordenador (no sale del navegador) y muestra todos sus ficheros con la raíz `#`, igual que **Todos los JSON (#)**. El código está en `projects/demo/src/app/csv-import.ts`.
+
+Supuestos mientras no tengamos la estructura real del CSV del servidor:
+
+- La primera fila es la cabecera. El separador es `,` o `;` (se detecta en la cabecera).
+- Comillas dobles como en RFC 4180: un campo entre comillas puede tener separadores y saltos de línea, y `""` es una comilla.
+- Una fila por fichero: la columna `prop` es el nombre y la columna `value` el JSON escapado (las mismas claves configurables que `nameKey`/`valueKey`).
+- Las filas sin nombre o con un JSON que no se puede leer se ignoran con un aviso en la consola.
+
+```csv
+prop,value
+widget.summary.json,"{""ohConfigprop"": ""widget.config.json""}"
+widget.config.json,"{""columns"": []}"
+```
+
+Mapa resultante: nodos `#` (virtual), `widget.summary.json`, `widget.config.json`; arista `widget.summary.json → widget.config.json` por `ohConfigprop`, cardinalidad 1.
+
 ### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)
 
 Tres piezas que se combinan:
