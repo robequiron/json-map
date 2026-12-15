@@ -30,6 +30,7 @@ export const JM_DEFAULT_THEME: JmTheme = {
   actionHoverIcon: '#ffffff',
   internalBackground: '#f0f9ff',
   internalBorder: '#38bdf8',
+  internalText: '#0c4a6e',
   matchBackground: '#fef3c7',
   matchBorder: '#f59e0b',
 };
@@ -50,8 +51,17 @@ export const JM_DEFAULT_ZOOM: JmZoomOptions = { enabled: true, min: 0.3, max: 2.
 
 /** Mezcla la configuración recibida con los valores por defecto. */
 export function resolveMapConfig(config?: JmMapConfig | null): JmResolvedMapConfig {
+  const custom = config?.theme ?? {};
   return {
-    theme: { ...JM_DEFAULT_THEME, ...config?.theme },
+    theme: {
+      ...JM_DEFAULT_THEME,
+      // Si se cambia el color principal (rootBackground) y no el del hover de los botones,
+      // el hover lo sigue, para que un tema verde no tenga botones azules.
+      ...(custom.rootBackground && !custom.actionHoverBackground
+        ? { actionHoverBackground: custom.rootBackground }
+        : {}),
+      ...custom,
+    },
     layout: { ...JM_DEFAULT_LAYOUT, ...config?.layout },
     zoom: { ...JM_DEFAULT_ZOOM, ...config?.zoom },
   };

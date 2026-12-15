@@ -22,39 +22,43 @@
     <button type="button" (click)="loadFromUrl()">Volver al ejemplo</button>
   </ng-template>
 
-  <button type="button" (click)="loadAll()" title="Todos los JSON colgando de una raíz virtual #">Todos (#)</button>
+  <!-- Barra de menús: se define en menus (app.component.ts); en Electron pasará a la barra nativa -->
+  <nav class="menubar" (click)="$event.stopPropagation()">
+    <div class="menubar__menu" *ngFor="let menu of menus; trackBy: trackMenu">
+      <button
+        type="button"
+        class="menubar__title"
+        [class.menubar__title--open]="openMenu === menu.label"
+        [class.menubar__title--alert]="menu.alert"
+        (click)="toggleMenu(menu.label)"
+        (mouseenter)="hoverMenu(menu.label)"
+      >
+        {{ menu.label }}
+      </button>
+      <div class="menubar__dropdown" *ngIf="openMenu === menu.label">
+        <ng-container *ngFor="let item of menu.submenu; let i = index; trackBy: trackMenuItem">
+          <hr *ngIf="item.type === 'separator'; else option" />
+          <ng-template #option>
+            <button type="button" [class.menubar__item--alert]="item.alert" (click)="runMenuItem(item)">
+              <span class="menubar__check">{{ item.type === 'radio' && item.checked ? '●' : '' }}</span>
+              {{ item.label }}
+            </button>
+          </ng-template>
+        </ng-container>
+      </div>
+    </div>
+  </nav>
 
-  <label class="file">
-    Abrir carpeta de JSON…
-    <input type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
-  </label>
-
-  <span class="sep"></span>
-
-  <label>
-    Tema
-    <select [(ngModel)]="theme" (ngModelChange)="updateConfig()">
-      <option *ngFor="let t of themes" [ngValue]="t">{{ t.name }}</option>
-    </select>
-  </label>
-  <label>
-    Desplegar
-    <select [(ngModel)]="expandDepth" (ngModelChange)="updateConfig()">
-      <option [ngValue]="null">todo</option>
-      <option [ngValue]="1">1 nivel</option>
-      <option [ngValue]="2">2 niveles</option>
-    </select>
-  </label>
-  <button type="button" (click)="expandAll()">Expandir todo</button>
-  <button type="button" (click)="resetView()">Restablecer vista</button>
-  <button type="button" (click)="reload()">Recargar</button>
+  <!-- Selector de carpeta oculto: lo abre Archivo → Abrir carpeta de JSON… -->
+  <input #folderInput class="hidden-input" type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
 
   <span class="spacer"></span>
   <span class="status" *ngIf="loading">Cargando…</span>
   <span class="status" *ngIf="!loading">{{ summary }}</span>
 </header>
 
-<main [style.--panel-width]="panelWidth + 'px'" [class.resizing]="resizing">
+<!-- El panel derecho solo se abre con un item seleccionado; sin él, el mapa ocupa todo el ancho -->
+<main [style.--panel-width]="panelWidth + 'px'" [class.resizing]="resizing" [class.panel-open]="selected">
   <section class="map">
     <div class="error" *ngIf="error">{{ error }}</div>
     <jm-json-map
@@ -63,17 +67,24 @@
       [actions]="nodeActions"
       (nodeSelect)="onNodeSelect($event)"
       (nodeAction)="onNodeAction($event)"
+      (searchChange)="onMapSearch($event)"
     ></jm-json-map>
   </section>
 
   <div
+    *ngIf="selected"
     class="resizer"
     title="Arrastra para cambiar el ancho · doble clic para volver al ancho inicial"
     (mousedown)="onResizeStart($event)"
     (dblclick)="resetPanelWidth()"
   ></div>
 
-  <aside>
+  <aside *ngIf="selected">
+    <div class="aside-header">
+      <h2>Item seleccionado</h2>
+      <button type="button" class="aside-close" title="Cerrar (Esc)" (click)="closePanel()">✕</button>
+    </div>
+
     <h2>Última acción <code>(nodeAction)</code></h2>
     <p class="hint" *ngIf="!lastAction">Pasa el ratón por un nodo y pulsa uno de sus botones.</p>
     <code *ngIf="lastAction">{{ lastAction }}</code>
@@ -104,46 +115,11 @@
         <button *ngIf="node.status === 'loaded'" type="button" class="link" (click)="expanded = 'content'">Ampliar</button>
       </div>
       <div class="viewer" *ngIf="node.status === 'loaded'">
-        <jv-json-viewer [value]="node.content" [defaultDepth]="2"></jv-json-viewer>
+        <jv-json-viewer #contentViewer [value]="node.content" [defaultDepth]="2"></jv-json-viewer>
       </div>
       <pre *ngIf="node.status === 'error'">{{ node.error }}</pre>
       <pre *ngIf="node.status === 'cycle'">No se ha abierto: el fichero ya está más arriba en la misma rama.</pre>
     </ng-container>
-
-    <div class="viewer-title">
-      <h2>Input <code>[config]</code></h2>
-      <button type="button" class="link" (click)="expanded = 'config'">Ampliar</button>
-    </div>
-    <div class="viewer viewer--small">
-      <jv-json-viewer [value]="configPreview" [defaultDepth]="3" [searchable]="false"></jv-json-viewer>
-    </div>
-
-    <div class="viewer-title">
-      <h2>Reglas <code>rules</code></h2>
-      <span>
-        <button type="button" class="link" (click)="rulesViewer.edit()">Editar</button>
-        ·
-        <button type="button" class="link" (click)="resetRules()">Restaurar</button>
-        ·
-        <button type="button" class="link" (click)="expanded = 'rules'">Ampliar</button>
-      </span>
-    </div>
-    <p class="hint">
-      Se leen de <code>{{ rulesUrl }}</code> y se pasan al servicio:
-      <code>loadTree(raíz, {{ '{' }} baseUrl, rules {{ '}' }})</code>. Puedes probar cambios aquí (Editar y Ctrl/⌘ + Enter);
-      para que se queden, cámbialos en el fichero. Restaurar vuelve a leer el fichero.
-    </p>
-    <div class="error-inline" *ngIf="rulesError">{{ rulesError }}</div>
-    <div class="viewer viewer--small">
-      <jv-json-viewer
-        #rulesViewer
-        [value]="rules"
-        [defaultDepth]="2"
-        [searchable]="false"
-        [editable]="true"
-        (valueEdit)="onRulesEdit($event)"
-      ></jv-json-viewer>
-    </div>
   </aside>
 </main>
 
@@ -154,6 +130,11 @@
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
       <strong *ngIf="expanded === 'rules'">Reglas</strong>
+      <strong *ngIf="expanded === 'connection'">Cargar desde la URL</strong>
+      <ng-container *ngIf="expanded === 'rules'">
+        <button type="button" class="link" (click)="rulesViewer?.edit()">Editar</button>
+        <button type="button" class="link" (click)="resetRules()">Restaurar</button>
+      </ng-container>
       <strong *ngIf="expanded === 'edit'">Editar {{ selected?.file }}</strong>
       <span class="hint" *ngIf="expanded === 'edit'">Ctrl/⌘ + Enter aplica · los cambios se quedan en memoria, no en el fichero</span>
       <span class="spacer"></span>
@@ -175,8 +156,46 @@
         [editable]="true"
         (valueEdit)="onContentEdit($event)"
       ></jv-json-viewer>
+      <div class="overlay__intro" *ngIf="expanded === 'rules'">
+        <p class="hint">
+          Se leen de <code>{{ rulesUrl }}</code> y se pasan al servicio:
+          <code>loadTree(raíz, {{ '{' }} baseUrl, rules {{ '}' }})</code>. Puedes probar cambios aquí (Editar y
+          Ctrl/⌘ + Enter); para que se queden, cámbialos en el fichero. Restaurar vuelve a leer el fichero.
+        </p>
+        <div class="error-inline" *ngIf="rulesError">{{ rulesError }}</div>
+      </div>
+      <form class="connection" *ngIf="expanded === 'connection'" (ngSubmit)="connect()">
+        <label>
+          baseUrl
+          <input name="baseUrl" [(ngModel)]="baseUrl" placeholder="https://mi-servidor/config/" />
+        </label>
+        <label>
+          Fichero raíz
+          <input name="root" [(ngModel)]="rootFile" placeholder="widget.config.json" />
+        </label>
+        <label>
+          Token
+          <textarea
+            name="token"
+            rows="4"
+            [(ngModel)]="token"
+            placeholder="Pega aquí el token copiado del navegador en el que has iniciado sesión"
+          ></textarea>
+        </label>
+        <p class="hint">
+          Se envía como <code>Authorization: Bearer …</code> en cada petición (si ya lo pegas con "Bearer ", se respeta).
+          Solo se guarda en memoria: al recargar la página hay que volver a pegarlo. Déjalo vacío para no enviar token.
+        </p>
+        <div class="connection__actions">
+          <button type="submit">Conectar</button>
+        </div>
+      </form>
+      <div class="overlay__intro" *ngIf="expanded === 'config'">
+        <p class="hint">Lo que se pasa al input <code>[config]</code> del mapa. Cambia con Tema y Desplegar.</p>
+      </div>
       <jv-json-viewer
         *ngIf="expanded === 'rules'"
+        #rulesViewer
         [value]="rules"
         [defaultDepth]="3"
         [editable]="true"

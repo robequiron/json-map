@@ -9,6 +9,16 @@
     (keydown.shift.enter)="goToMatch(-1)"
     (keydown.escape)="clearSearch()"
   />
+  <select
+    class="jm-search__scope"
+    title="Dónde buscar"
+    [value]="searchScope"
+    (change)="setSearchScope($any($event.target).value)"
+  >
+    <option value="all">Todo</option>
+    <option value="name">Nombre</option>
+    <option value="content">Contenido</option>
+  </select>
   <ng-container *ngIf="searchText.trim()">
     <span class="jm-search__count">{{ matches.length ? currentMatch + 1 + ' de ' + matches.length : 'Sin resultados' }}</span>
     <button type="button" class="jm-search__btn" title="Anterior (Mayús + Enter)" [disabled]="!matches.length" (click)="goToMatch(-1)">‹</button>

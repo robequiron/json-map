@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmMapConfig,
   JmNode,
@@ -9,12 +9,15 @@ import {
   JsonMapComponent,
   JsonTreeBuilder,
   JsonTreeLoaderService,
+  buildMapReport,
   compileRules,
   composeNode,
+  reportToHtml,
 } from '@robequiron/json-map';
 import { JsonViewerComponent } from '@robequiron/json-viewer';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
+import { DemoMenu, DemoMenuItem } from './models/demo-menu.model';
 import { DemoTheme } from './models/demo-theme.model';
 
 /** Ancho inicial y límites del panel de la derecha, en px. */
@@ -37,12 +40,23 @@ export class AppComponent implements OnInit {
   @ViewChild(JsonMapComponent) map?: JsonMapComponent;
   /** Visor del diálogo de edición; se usa para entrar directamente en modo edición. */
   @ViewChild('editViewer') editViewer?: JsonViewerComponent;
+  /** Visor de las reglas en el diálogo de Herramientas → Reglas. */
+  @ViewChild('rulesViewer') rulesViewer?: JsonViewerComponent;
+  /** Visor del JSON del item en el panel derecho; busca lo mismo que el buscador del mapa. */
+  @ViewChild('contentViewer') contentViewer?: JsonViewerComponent;
+  /** Selector de carpeta oculto que abre Archivo → Abrir carpeta de JSON…. */
+  @ViewChild('folderInput') folderInput?: ElementRef<HTMLInputElement>;
 
   readonly themes = DEMO_THEMES;
   /** Origen de los JSON: una URL (servidor o assets) o una carpeta del ordenador. */
   source: 'url' | 'folder' = 'url';
   baseUrl = 'assets/config/';
   rootFile = 'widget.config.json';
+  /**
+   * Token para Cargar desde la URL. Se copia del navegador en el que ya se ha iniciado sesión y se pega
+   * en el diálogo. Solo vive en memoria: no se guarda en ningún fichero ni en el navegador.
+   */
+  token = '';
   /** Fichero con las reglas para reconocer referencias. Se lee al arrancar. */
   readonly rulesUrl = 'assets/rules.json';
   /** Reglas que se pasan al servicio en cada carga; se editan en el panel "Reglas". */
@@ -76,8 +90,12 @@ export class AppComponent implements OnInit {
   /** Ancho del panel de la derecha; se cambia arrastrando su borde. */
   panelWidth = PANEL_WIDTH;
   resizing = false;
+  /** Último texto buscado en el mapa; se busca también en el visor del panel al abrir un item. */
+  mapSearch = '';
+  /** Menú de la barra que está abierto (por su texto), o null. */
+  openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'connection' | null = null;
 
   private folderContents: Record<string, unknown> = {};
   private resizeStartX = 0;
@@ -165,7 +183,7 @@ export class AppComponent implements OnInit {
   loadFromUrl(): void {
     this.source = 'url';
     this.startLoading();
-    this.loader.loadTree(this.rootFile, { baseUrl: this.baseUrl, rules: this.rules }).subscribe({
+    this.loader.loadTree(this.rootFile, { baseUrl: this.baseUrl, rules: this.rules, headers: this.authHeaders }).subscribe({
       next: (tree) => this.setTree(tree),
       error: (e: unknown) => this.setError(e),
     });
@@ -194,6 +212,29 @@ export class AppComponent implements OnInit {
         }),
       error: (e: unknown) => this.setError(e),
     });
+  }
+
+  /**
+   * Cabecera Authorization con el token pegado. Si se pega sin "Bearer ", se le añade.
+   * Sin token, no se envía ninguna cabecera.
+   */
+  get authHeaders(): Record<string, string> | undefined {
+    const token = this.token.trim();
+    if (!token) {
+      return undefined;
+    }
+    return { Authorization: /^bearer\s/i.test(token) ? token : `Bearer ${token}` };
+  }
+
+  /** Abre el diálogo de conexión: baseUrl, raíz y token. */
+  openConnection(): void {
+    this.expanded = 'connection';
+  }
+
+  /** Botón Conectar del diálogo: carga desde la URL con el token y cierra el diálogo. */
+  connect(): void {
+    this.expanded = null;
+    this.loadFromUrl();
   }
 
   /** Lee una carpeta de JSON del ordenador. Los ficheros no salen del navegador. */
@@ -298,9 +339,153 @@ export class AppComponent implements OnInit {
     this.panelWidth = PANEL_WIDTH;
   }
 
+  /** Esc cierra, por orden: el diálogo a pantalla completa, el menú Herramientas o el panel derecho. */
   @HostListener('document:keydown.escape')
   closeExpanded(): void {
-    this.expanded = null;
+    if (this.expanded || this.openMenu) {
+      this.expanded = null;
+      this.openMenu = null;
+      return;
+    }
+    this.closePanel();
+  }
+
+  /** Cierra el panel derecho quitando la selección; se vuelve a abrir al hacer clic en un item. */
+  closePanel(): void {
+    this.selected = null;
+  }
+
+  /**
+   * Barra de menús. Tiene la forma de la plantilla de menús de Electron, así que al pasar a Electron
+   * se puede construir el menú nativo a partir de este mismo array.
+   */
+  get menus(): DemoMenu[] {
+    return [
+      {
+        label: 'Archivo',
+        submenu: [
+          { label: 'Cargar desde la URL…', click: () => this.openConnection() },
+          { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
+          { label: 'Todos los JSON (#)', click: () => this.loadAll() },
+          { type: 'separator' },
+          { label: 'Exportar a PDF…', click: () => this.exportPdf() },
+          { type: 'separator' },
+          { label: 'Recargar', click: () => this.reload() },
+        ],
+      },
+      {
+        label: 'Ver',
+        submenu: [
+          { label: 'Expandir todo', click: () => this.expandAll() },
+          { label: 'Restablecer vista', click: () => this.resetView() },
+          { type: 'separator' },
+          ...[null, 1, 2].map(
+            (depth): DemoMenuItem => ({
+              label: depth === null ? 'Desplegar todo al cargar' : `Desplegar ${depth} nivel${depth > 1 ? 'es' : ''} al cargar`,
+              type: 'radio',
+              checked: this.expandDepth === depth,
+              click: () => this.setExpandDepth(depth),
+            }),
+          ),
+          { type: 'separator' },
+          ...this.themes.map(
+            (t): DemoMenuItem => ({
+              label: `Tema: ${t.name}`,
+              type: 'radio',
+              checked: this.theme === t,
+              click: () => this.setTheme(t),
+            }),
+          ),
+        ],
+      },
+      {
+        label: 'Herramientas',
+        alert: !!this.rulesError,
+        submenu: [
+          { label: 'Input [config]', click: () => this.openTool('config') },
+          { label: this.rulesError ? 'Reglas (con error)' : 'Reglas', alert: !!this.rulesError, click: () => this.openTool('rules') },
+          { label: 'Volver a leer rules.json', click: () => this.resetRules() },
+        ],
+      },
+    ];
+  }
+
+  /**
+   * `menus` se construye de nuevo en cada detección de cambios. Sin trackBy, Angular recrearía los botones
+   * cada vez, y el clic se perdería porque el botón que recibe el mousedown ya no es el que recibe el mouseup.
+   */
+  trackMenu(_: number, menu: DemoMenu): string {
+    return menu.label;
+  }
+
+  trackMenuItem(index: number, item: DemoMenuItem): string {
+    return `${index}:${item.label ?? item.type}`;
+  }
+
+  /**
+   * Exporta el mapa a PDF: el dibujo tal como se ve (toSvg) y el informe con los ficheros, sus
+   * relaciones y los aislados (buildMapReport). Abre el diálogo de impresión del navegador, donde se
+   * elige "Guardar como PDF". En Electron se cambiará por webContents.printToPDF con el mismo HTML.
+   */
+  exportPdf(): void {
+    if (!this.tree) {
+      return;
+    }
+    const html = reportToHtml(buildMapReport(this.tree), {
+      title: `Mapa de ${this.tree.file === '#' ? 'todos los JSON (#)' : this.tree.file}`,
+      svg: this.map?.toSvg(),
+    });
+    // Se imprime desde un iframe oculto para no abrir otra ventana (los bloqueadores de ventanas no la frenan).
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    if (!doc || !frame.contentWindow) {
+      frame.remove();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    frame.contentWindow.onafterprint = () => frame.remove();
+    setTimeout(() => frame.contentWindow?.print(), 100);
+  }
+
+  toggleMenu(label: string): void {
+    this.openMenu = this.openMenu === label ? null : label;
+  }
+
+  /** Con un menú abierto, pasar el ratón por otro lo abre, como en una barra de menús normal. */
+  hoverMenu(label: string): void {
+    if (this.openMenu) {
+      this.openMenu = label;
+    }
+  }
+
+  runMenuItem(item: DemoMenuItem): void {
+    this.openMenu = null;
+    item.click?.();
+  }
+
+  setTheme(theme: DemoTheme): void {
+    this.theme = theme;
+    this.updateConfig();
+  }
+
+  setExpandDepth(depth: number | null): void {
+    this.expandDepth = depth;
+    this.updateConfig();
+  }
+
+  /** Abre una herramienta (Config o Reglas) en el diálogo a pantalla completa. */
+  openTool(tool: 'config' | 'rules'): void {
+    this.expanded = tool;
+  }
+
+  /** Cierra el menú abierto al hacer clic en cualquier otro sitio. */
+  @HostListener('document:click')
+  closeMenus(): void {
+    this.openMenu = null;
   }
 
   /**
@@ -318,8 +503,18 @@ export class AppComponent implements OnInit {
     this.expanded = null;
   }
 
+  /** El buscador del mapa ha cambiado: se repite la búsqueda en el visor del item abierto. */
+  onMapSearch(text: string): void {
+    this.mapSearch = text;
+    this.contentViewer?.search(text);
+  }
+
   onNodeSelect(node: JmNode): void {
     this.selected = node;
+    // Al abrir un item con una búsqueda activa, el visor marca dónde está el texto dentro del JSON.
+    if (this.mapSearch.trim()) {
+      setTimeout(() => this.contentViewer?.search(this.mapSearch));
+    }
     if (this.expanded === 'content' && node.status !== 'loaded') {
       this.expanded = null;
     }

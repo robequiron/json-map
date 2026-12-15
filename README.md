@@ -42,7 +42,12 @@ En la demo:
 
 - **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS).
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador.
-- **Tema y Desplegar:** cambian el input `config`. A la derecha se ve el objeto que se pasa.
+- **Conexión con token:** **Archivo → Cargar desde la URL…** abre un diálogo con la `baseUrl`, el fichero raíz y un campo para pegar el token, copiado del navegador en el que ya has iniciado sesión. Se envía como `Authorization: Bearer …` en cada petición (si lo pegas ya con `Bearer `, se respeta). Solo se guarda en memoria: no se escribe en ningún fichero y al recargar la página hay que volver a pegarlo.
+- **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
+  - **Archivo:** Cargar desde la URL…, Abrir carpeta de JSON…, Todos los JSON (#), Exportar a PDF… y Recargar.
+  - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
+  - **Herramientas:** Input `[config]` y Reglas a pantalla completa (las reglas se pueden editar en caliente) y Volver a leer rules.json. Si `rules.json` tiene un error, el menú se pone en rojo.
+- **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc.
 - **Acciones:** al pasar el ratón por un nodo salen los botones, definidos en `projects/demo/src/assets/node-actions.json`; la última pulsada se ve arriba del panel derecho.
 - **Clic en un nodo:** a la derecha aparece lo que emite `nodeSelect`, con el `content` en [@robequiron/json-viewer](https://www.npmjs.com/package/@robequiron/json-viewer) (buscador, plegado y copiar). La demo usa ese visor, pero la librería json-map no depende de él.
 
@@ -104,12 +109,14 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `config` | `JmMapConfig` | Tema, medidas y zoom. Todo opcional |
 | Input | `actions` | `JmNodeAction[]` | Botones que aparecen encima de un item al pasar el ratón |
 | Input | `searchable` | `boolean` | Muestra el buscador de ficheros. Por defecto `true` |
-| Input | `searchPlaceholder` | `string` | Texto de ayuda del buscador. Por defecto `Buscar fichero` |
+| Input | `searchPlaceholder` | `string` | Texto de ayuda del buscador. Por defecto `Buscar fichero, propiedad o valor` |
+| Input | `searchScope` | `'all' \| 'name' \| 'content'` | Dónde busca: todo, solo el nombre del fichero o solo el contenido. Por defecto `all` |
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
 | Output | `rootChange` | `JmNode \| null` | Ha cambiado la raíz mostrada: el item elegido, o `null` al volver al árbol completo |
+| Output | `searchChange` | `string` | Ha cambiado el texto del buscador |
 
 Qué se puede hacer en el mapa:
 
@@ -141,86 +148,23 @@ Cada cambio emite `rootChange`. Desde código: `setRoot(nodo)` y `resetRoot()`. 
 
 ### Buscador
 
-En la esquina superior izquierda hay una caja para buscar por nombre de fichero, sin distinguir mayúsculas. Al escribir:
+En la esquina superior izquierda hay una caja de búsqueda que busca, sin distinguir mayúsculas:
+
+- **Todo** (por defecto): en el nombre del fichero y dentro del JSON.
+- **Nombre**: solo en el nombre del fichero.
+- **Contenido**: solo dentro del JSON, en los nombres de las propiedades y en sus valores (textos, números y booleanos), a cualquier profundidad.
+
+Se elige en el desplegable de la propia caja o con el input `searchScope` (`'all' | 'name' | 'content'`). Al escribir:
 
 - Los items que coinciden se resaltan en ámbar y el resto se atenúa.
 - Se despliegan los nodos que escondían algún resultado.
-- El mapa se centra en el primer resultado, y se ve la posición: «2 de 5».
+- El mapa se centra en el primer resultado y se ve la posición: «2 de 5».
 
-**Enter** va al siguiente, **Mayús + Enter** al anterior y **Esc** borra la búsqueda. Si cambia `data`, la búsqueda se repite sobre el árbol nuevo. Los colores se cambian con `matchBackground` y `matchBorder` del tema.
+**Enter** va al siguiente, **Mayús + Enter** al anterior y **Esc** borra la búsqueda. Si cambia `data`, la búsqueda se repite sobre el árbol nuevo. Busca solo en la rama que se está viendo. Los colores se cambian con `matchBackground` y `matchBorder` del tema.
 
-## Acciones de los nodos (`actions`)
+Cada cambio del texto emite `searchChange`, para que la aplicación busque lo mismo en otros sitios. En la demo, al abrir un item con una búsqueda activa, el json-viewer del panel busca el mismo texto y marca dónde está dentro del JSON.
 
-Al pasar el ratón por un item aparecen encima unos botones redondos, **como máximo 4** (`JM_MAX_NODE_ACTIONS`). Si se configuran más, se usan las 4 primeras y se avisa en la consola. Se definen con un array JSON que se pasa al input `actions`; al pulsar uno, el componente no hace nada por sí mismo: emite `nodeAction` con la acción y el nodo, y la aplicación decide qué hacer.
-
-`node-actions.json`
-
-```json
-[
-  { "name": "view", "icon": "pi pi-eye", "title": "Ver el JSON", "statuses": ["loaded"] },
-  { "name": "copy", "icon": "pi pi-copy", "title": "Copiar el nombre del fichero" },
-  { "name": "edit", "text": "✎", "title": "Editar" }
-]
-```
-
-| Campo | Para qué sirve |
-|---|---|
-| `name` | Nombre de la acción; es lo que se mira en `nodeAction` |
-| `icon` | Clases de un icono de fuente, p. ej. PrimeIcons (`pi pi-pencil`). La aplicación tiene que cargar esa fuente |
-| `text` | Texto corto o emoji si no hay `icon`. Sin ninguno de los dos, se muestra la primera letra de `name` |
-| `title` | Tooltip del botón |
-| `statuses` | Estados en los que se muestra (`loaded`, `error`, `cycle`, `max-depth`). Sin valor, en todos |
-
-```html
-<jm-json-map
-  [data]="tree"
-  [actions]="nodeActions"
-  (nodeAction)="onNodeAction($event)"
-></jm-json-map>
-```
-
-```ts
-nodeActions: JmNodeAction[] = [];
-
-ngOnInit(): void {
-  this.http.get<JmNodeAction[]>('assets/node-actions.json').subscribe((a) => (this.nodeActions = a));
-}
-
-onNodeAction({ action, node }: JmNodeActionEvent): void {
-  switch (action.name) {
-    case 'view':
-      // abrir un diálogo con node.content…
-      break;
-    case 'copy':
-      navigator.clipboard.writeText(node.file);
-      break;
-  }
-}
-```
-
-Para usar PrimeIcons, instala `primeicons` y añade `node_modules/primeicons/primeicons.css` a `styles` en `angular.json`.
-
-## Configuración del mapa (`config`)
-
-Solo hace falta pasar lo que se quiera cambiar; el resto toma el valor por defecto.
-
-```ts
-const mapConfig: JmMapConfig = {
-  theme: {
-    background: '#ffffff',
-    nodeBorder: '#cbd5e1',
-    rootBackground: '#7c3aed',
-    rootBorder: '#6d28d9',
-    lineColor: '#cbd5e1',
-    fontSize: 14,
-  },
-  layout: {
-    horizontalGap: 140,       // más sitio para las etiquetas de las líneas
-    initialExpandDepth: 1,    // al cargar, solo se ve la raíz y sus hijos directos
-  },
-  zoom: { min: 0.5, max: 2 },
-};
-```
+Ejemplo: buscando `COMBO` en **Contenido** se resaltan los ficheros de filtros; buscando `fhirpath`, los de columnas.
 
 ### Tema (`theme`)
 
@@ -242,9 +186,9 @@ Cada propiedad se convierte en una variable CSS del componente: `nodeBackground`
 | `labelColor` / `labelFontSize` | `#64748b` / `11` | Etiqueta de las líneas |
 | `toggleBackground` | `#ffffff` | Botón de plegar |
 | `actionBackground` / `actionBorder` / `actionIcon` | `#ffffff` / `#94a3b8` / `#475569` | Botones de acción |
-| `actionHoverBackground` / `actionHoverIcon` | `#3b82f6` / `#ffffff` | Botón de acción bajo el ratón |
+| `actionHoverBackground` / `actionHoverIcon` | `#3b82f6` / `#ffffff` | Botón de acción bajo el ratón. Si cambias `rootBackground` y no `actionHoverBackground`, este toma el mismo color que la raíz |
 | `matchBackground` / `matchBorder` | `#fef3c7` / `#f59e0b` | Items que coinciden con la búsqueda |
-| `internalBackground` / `internalBorder` | `#f0f9ff` / `#38bdf8` | Items con referencia interna (contenido dentro del mismo fichero) |
+| `internalBackground` / `internalBorder` / `internalText` | `#f0f9ff` / `#38bdf8` / `#0c4a6e` | Items con referencia interna (contenido dentro del mismo fichero). En un tema oscuro, cambia los tres para que el texto se lea |
 
 Las variables también se pueden cambiar solo con CSS, sin tocar `config`:
 
@@ -282,6 +226,17 @@ this.loader.loadTree('widget.summary.json', {
   maxDepth: 20,              // opcional
 });
 ```
+
+**Con token u otras cabeceras:**
+
+```ts
+this.loader.loadTree('widget.config.json', {
+  baseUrl: 'https://mi-servidor/config/',
+  headers: { Authorization: `Bearer ${token}` },
+});
+```
+
+Si tu aplicación ya añade el token con un `HttpInterceptor`, no hace falta: el servicio usa `HttpClient`, así que el interceptor actúa también sobre sus peticiones.
 
 Si siempre se usa la misma configuración, se puede dejar fija con `JsonMapModule.forRoot({ baseUrl: '...' })` y llamar solo a `loadTree('widget.summary.json')`.
 
@@ -330,6 +285,34 @@ Sin Angular: `buildForest(toDocumentMap(respuesta, { nameKey, valueKey }), { rul
 En la demo, el botón **Todos (#)** usa `assets/documents.json` (una respuesta de ejemplo con este formato) o, si has abierto una carpeta, sus ficheros.
 
 `documents.json` se genera a partir de `assets/config` con `projects/demo/scripts/build-documents.mjs`, que se ejecuta solo antes de cada `npm start` o a mano con `npm run demo:documents` si añades o cambias un JSON con la demo arrancada. Los ficheros que no son JSON válidos (por ejemplo, uno vacío) se dejan fuera con un aviso.
+
+### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)
+
+Tres piezas que se combinan:
+
+| Pieza | Qué devuelve |
+|---|---|
+| `JsonMapComponent.toSvg()` | El dibujo del mapa tal como se ve, como SVG autónomo: estilos copiados en cada elemento, sin zoom ni botones |
+| `buildMapReport(arbol)` | El informe: `nodos` `{ id, tipo, origen, estado, aislado }` y `aristas` `{ desde, hacia, campo, cardinalidad, regla }` |
+| `reportToHtml(informe, { title, svg })` | Un documento HTML listo para imprimir: el dibujo en la primera página (A4 apaisado) y después las tablas de ficheros, relaciones y aislados |
+
+```ts
+@ViewChild(JsonMapComponent) map?: JsonMapComponent;
+
+exportPdf(): void {
+  const html = reportToHtml(buildMapReport(this.tree), { title: 'Mapa de widget.config.json', svg: this.map?.toSvg() });
+  // Abrirlo en una ventana o iframe e imprimir → "Guardar como PDF". En Electron: webContents.printToPDF.
+}
+```
+
+Supuestos del informe:
+
+- Cada fichero sale una sola vez aunque aparezca en varias ramas.
+- Un bloque interno tiene su propio id, `contenedor#nombre` (p. ej. `widget.config.internal.json#widget.config.condition.json`), para no confundirlo con un fichero suelto que se llame igual.
+- `cardinalidad` es `1` si el campo apunta a un solo fichero y `N` si el mismo campo (por ejemplo, la misma propiedad dentro de un array como `wcList[][].widgetprop`) apunta a varios.
+- Solo recoge las relaciones que están en los datos; no infiere ninguna. Las referencias que cuelgan de la raíz virtual `#` no son relaciones y no salen como aristas.
+
+En la demo: **Archivo → Exportar a PDF…** abre el diálogo de impresión del navegador; elige "Guardar como PDF".
 
 ### Cómo se enlazan los JSON
 
@@ -530,6 +513,7 @@ projects/
           json-tree-builder.ts                construye el árbol
           compose.ts                          composeNode: el JSON completo de un item
           forest.ts                           buildForest / toDocumentMap: todos los JSON bajo #
+          report.ts                           buildMapReport / reportToHtml: informe y PDF
           map-config.ts                       valores por defecto y variables CSS
           tree-layout.ts                      coloca los nodos y las líneas
         services/json-tree-loader.service.ts  carga el árbol con HttpClient

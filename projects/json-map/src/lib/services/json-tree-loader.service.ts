@@ -25,14 +25,16 @@ export class JsonTreeLoaderService {
   /**
    * Devuelve el árbol que empieza en `rootFile`.
    * @param rootFile fichero raíz, relativo a `baseUrl` o URL absoluta.
-   * @param config `baseUrl`, `rules` y `maxDepth` para esta llamada.
+   * @param config `baseUrl`, `rules`, `maxDepth` y `headers` (p. ej. el token) para esta llamada.
    */
   loadTree(rootFile: string, config?: Partial<JmLoaderConfig>): Observable<JmNode> {
     const merged = { rules: JM_DEFAULT_RULES, ...this.defaultConfig, ...config } as JmLoaderConfig;
     if (merged.baseUrl === undefined) {
       throw new Error('json-map: falta baseUrl. Pásalo en loadTree(fichero, { baseUrl }) o en JsonMapModule.forRoot(...).');
     }
-    const builder = new JsonTreeBuilder(merged, (url) => firstValueFrom(this.http.get<unknown>(url)));
+    const builder = new JsonTreeBuilder(merged, (url) =>
+      firstValueFrom(this.http.get<unknown>(url, { headers: merged.headers })),
+    );
     return defer(() => builder.build(rootFile));
   }
 

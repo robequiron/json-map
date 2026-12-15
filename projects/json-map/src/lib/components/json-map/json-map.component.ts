@@ -14,6 +14,7 @@ import { resolveMapConfig, themeToCssVars } from '../../core/map-config';
 import { computeLayout, initialCollapsed } from '../../core/tree-layout';
 import { JmNode } from '../../models/json-node.model';
 import { JmNodeAction, JmNodeActionEvent } from '../../models/node-action.model';
+import { JmSearchScope } from '../../models/search.model';
 import { JmMapConfig, JmResolvedMapConfig } from '../../models/map-config.model';
 import {
   JmDragState,
@@ -31,6 +32,23 @@ const ZOOM_STEP = 1.1;
 const ACTION_SPACING = 26;
 /** Máximo de acciones por item. Si se configuran más, se usan las primeras y se avisa en la consola. */
 export const JM_MAX_NODE_ACTIONS = 4;
+
+/** Propiedades de estilo que se copian al SVG exportado, para que se vea igual fuera del componente. */
+const EXPORT_STYLE_PROPS = [
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-dasharray',
+  'opacity',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-anchor',
+  'dominant-baseline',
+  'rx',
+  'ry',
+];
 
 /** Tiempo de gracia al salir de un item, para poder llegar con el ratón a sus botones (ms). */
 const HOVER_LEAVE_DELAY = 120;
@@ -61,7 +79,9 @@ export class JsonMapComponent implements OnChanges {
   /** Muestra el buscador de ficheros en la esquina superior izquierda. */
   @Input() searchable = true;
   /** Texto de ayuda de la caja de búsqueda. */
-  @Input() searchPlaceholder = 'Buscar fichero';
+  @Input() searchPlaceholder = 'Buscar fichero, propiedad o valor';
+  /** Dónde busca: nombre del fichero, contenido del JSON (propiedades y valores) o los dos. Se cambia también en la caja. */
+  @Input() searchScope: JmSearchScope = 'all';
   /** Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". */
   @Input() navigable = true;
 
@@ -73,6 +93,8 @@ export class JsonMapComponent implements OnChanges {
   @Output() readonly nodeAction = new EventEmitter<JmNodeActionEvent>();
   /** Se emite al cambiar la raíz mostrada: el item elegido, o null al volver a la raíz del árbol. */
   @Output() readonly rootChange = new EventEmitter<JmNode | null>();
+  /** Se emite al cambiar el texto buscado, para que la aplicación pueda buscar lo mismo en otros sitios (p. ej. en el visor del JSON). */
+  @Output() readonly searchChange = new EventEmitter<string>();
 
   layout: JmLayout | null = null;
   selectedId: string | null = null;
@@ -169,17 +191,21 @@ export class JsonMapComponent implements OnChanges {
   }
 
   /**
-   * Busca items cuyo nombre de fichero contenga `text` (sin distinguir mayúsculas).
-   * Despliega los nodos que esconden los resultados y centra el mapa en el primero.
+   * Busca items cuyo nombre de fichero y/o contenido (nombres de propiedades y valores) contenga `text`,
+   * sin distinguir mayúsculas, según `searchScope`. Despliega los nodos que esconden los resultados y
+   * centra el mapa en el primero.
    */
   search(text: string): void {
+    if (text !== this.searchText) {
+      this.searchChange.emit(text);
+    }
     this.searchText = text;
     const term = text.trim().toLowerCase();
     this.matches = [];
     const root = this.viewRoot;
     if (term && root) {
       const walk = (node: JmNode, ancestors: string[]): void => {
-        if (node.file.toLowerCase().includes(term)) {
+        if (this.nodeMatches(node, term)) {
           this.matches.push(node.id);
           ancestors.forEach((id) => this.collapsed.delete(id));
         }
@@ -191,6 +217,12 @@ export class JsonMapComponent implements OnChanges {
     this.currentMatch = 0;
     this.relayout();
     this.focusCurrentMatch();
+  }
+
+  /** Cambia dónde se busca y repite la búsqueda. */
+  setSearchScope(scope: JmSearchScope): void {
+    this.searchScope = scope;
+    this.search(this.searchText);
   }
 
   /** Va al resultado siguiente (1) o al anterior (-1). */
@@ -242,6 +274,42 @@ export class JsonMapComponent implements OnChanges {
       clearTimeout(this.leaveTimer);
       this.leaveTimer = null;
     }
+  }
+
+  /**
+   * El dibujo del mapa tal como se ve (ramas plegadas incluidas), como SVG autónomo: con los estilos
+   * copiados en cada elemento y sin zoom ni desplazamiento, listo para imprimir, guardar como PDF o
+   * meter en un informe (ver `reportToHtml`). Sin botones de acciones ni de plegar.
+   */
+  toSvg(): string {
+    const svg = this.host.nativeElement.querySelector<SVGSVGElement>('svg.jm-canvas');
+    if (!svg || !this.layout) {
+      return '';
+    }
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    const source = svg.querySelectorAll('*');
+    const target = clone.querySelectorAll('*');
+    source.forEach((el, i) => {
+      const computed = getComputedStyle(el);
+      const copy = target[i] as SVGElement;
+      for (const prop of EXPORT_STYLE_PROPS) {
+        copy.style.setProperty(prop, computed.getPropertyValue(prop));
+      }
+    });
+    clone.querySelectorAll('.jm-overlay, .jm-toggle, title').forEach((n) => n.remove());
+    clone.querySelector(':scope > g')?.removeAttribute('transform');
+    const { width, height } = this.layout;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    clone.setAttribute('width', String(width));
+    clone.setAttribute('height', String(height));
+    clone.removeAttribute('class');
+    const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    background.setAttribute('width', '100%');
+    background.setAttribute('height', '100%');
+    background.setAttribute('fill', getComputedStyle(this.host.nativeElement).backgroundColor);
+    clone.insertBefore(background, clone.firstChild);
+    return new XMLSerializer().serializeToString(clone);
   }
 
   /** Raíz que se está mostrando: el item elegido con "Ver desde aquí" o la raíz del árbol. */
@@ -391,6 +459,15 @@ export class JsonMapComponent implements OnChanges {
     return button.id;
   }
 
+  private nodeMatches(node: JmNode, term: string): boolean {
+    if (node.virtual) {
+      return false;
+    }
+    const inName = this.searchScope !== 'content' && node.file.toLowerCase().includes(term);
+    const inContent = this.searchScope !== 'name' && node.status === 'loaded' && contentIncludes(node.content, term);
+    return inName || inContent;
+  }
+
   /** Centra el mapa en el resultado actual, sin cambiar el zoom. */
   private focusCurrentMatch(): void {
     const id = this.matches[this.currentMatch];
@@ -437,4 +514,18 @@ function findNode(node: JmNode, id: string): JmNode | null {
     }
   }
   return null;
+}
+
+/** True si algún nombre de propiedad o valor (texto, número o booleano) del JSON contiene `term` (ya en minúsculas). */
+function contentIncludes(value: unknown, term: string): boolean {
+  if (value === null || value === undefined) {
+    return false;
+  }
+  if (typeof value !== 'object') {
+    return String(value).toLowerCase().includes(term);
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => contentIncludes(item, term));
+  }
+  return Object.entries(value).some(([key, item]) => key.toLowerCase().includes(term) || contentIncludes(item, term));
 }

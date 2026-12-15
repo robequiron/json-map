@@ -59,6 +59,8 @@ export interface JmTheme {
   internalBackground: string;
   /** Borde de un item con referencia interna. */
   internalBorder: string;
+  /** Texto de un item con referencia interna (también si es la raíz). */
+  internalText: string;
   /** Fondo de un item que coincide con la búsqueda. */
   matchBackground: string;
   /** Borde de un item que coincide con la búsqueda (más grueso en el resultado actual). */
