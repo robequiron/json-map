@@ -344,6 +344,14 @@ Un JSON puede apuntar a otro fichero de dos formas. Las dos vienen activadas por
 
 Las referencias se buscan en todo el JSON, a cualquier profundidad y también dentro de arrays.
 
+Un texto suelto dentro de un array también es una referencia si cumple una regla. Como no tiene propiedad propia, las reglas lo prueban con el nombre del array, y el item cuelga con ese nombre y su posición:
+
+```json
+{ "wcList": [["prop:widget.config.resoruce.json", "prop:widget.config.condition.json"], []] }
+```
+
+Mapa: aristas `widget.config.json → widget.config.resoruce.json` y `→ widget.config.condition.json`, campo `wcList` (rutas `wcList[0][0]` y `wcList[0][1]`), cardinalidad N. `composeNode` sustituye cada texto por el JSON de su fichero en la misma posición del array.
+
 ### Ejemplo completo
 
 `widget.summary.json`
@@ -427,7 +435,7 @@ const completo = composeNode(nodo);
 - En un fichero con referencias internas, los bloques de primer nivel que ya se han colocado en su sitio se quitan, para que no salgan dos veces.
 - No modifica el árbol: devuelve una copia.
 
-En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en otra pestaña.
+En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en el visor (json-viewer) a pantalla completa, sin abrir otra ventana.
 
 ### Qué trae cada nodo (`JmNode`)
 

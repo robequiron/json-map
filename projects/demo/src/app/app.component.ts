@@ -98,7 +98,9 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'connection' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'connection' | 'compose' | null = null;
+  /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
+  composed: unknown = null;
 
   private folderContents: Record<string, unknown> = {};
   private resizeStartX = 0;
@@ -147,12 +149,10 @@ export class AppComponent implements OnInit {
         break;
       case 'compose': {
         // composeNode sustituye cada referencia por el contenido de su fichero, hasta el final.
-        const composed = composeNode(node);
-        const blob = new Blob([JSON.stringify(composed, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        // Se libera el enlace un poco después, cuando la pestaña ya lo ha cargado.
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        // Se muestra en el visor a pantalla completa, sin abrir otra ventana.
+        this.selected = node;
+        this.composed = composeNode(node);
+        this.expanded = 'compose';
         break;
       }
     }

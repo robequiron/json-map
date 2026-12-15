@@ -23,7 +23,7 @@
   {
     "name": "compose",
     "icon": "pi pi-external-link",
-    "title": "Abrir el JSON completo (con todos sus hijos) en otra pestaña",
+    "title": "Abrir el JSON completo (con todos sus hijos) en el visor",
     "statuses": [
       "loaded"
     ]

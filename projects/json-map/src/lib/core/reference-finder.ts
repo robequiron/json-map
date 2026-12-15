@@ -34,7 +34,18 @@ export function findReferences(
   segments: (string | number)[] = [],
 ): JmReference[] {
   if (Array.isArray(json)) {
-    return json.flatMap((item, i) => findReferences(item, rules, `${path}[${i}]`, [...segments, i]));
+    // Un texto suelto dentro de un array ("lista": ["prop:a.json", ...]) también puede ser una referencia.
+    // Como no tiene propiedad propia, se prueban las reglas con la del array (la última con nombre).
+    const arrayKey = [...segments].reverse().find((s): s is string => typeof s === 'string') ?? '';
+    return json.flatMap((item, i) => {
+      const itemPath = `${path}[${i}]`;
+      const itemSegments = [...segments, i];
+      if (typeof item === 'string') {
+        const ref = matchReference(arrayKey, item, itemPath, rules);
+        return ref ? [{ ...ref, segments: itemSegments }] : [];
+      }
+      return findReferences(item, rules, itemPath, itemSegments);
+    });
   }
   if (json === null || typeof json !== 'object') {
     return [];

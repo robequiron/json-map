@@ -130,6 +130,8 @@
   <div class="overlay__panel" (click)="$event.stopPropagation()">
     <header class="overlay__header">
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
+      <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
+      <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
       <strong *ngIf="expanded === 'rules'">Reglas</strong>
       <strong *ngIf="expanded === 'connection'">Cargar desde la URL</strong>
@@ -149,6 +151,7 @@
         [value]="selected?.content"
         [defaultDepth]="3"
       ></jv-json-viewer>
+      <jv-json-viewer *ngIf="expanded === 'compose'" [value]="composed" [defaultDepth]="3"></jv-json-viewer>
       <jv-json-viewer *ngIf="expanded === 'config'" [value]="configPreview" [defaultDepth]="5"></jv-json-viewer>
       <jv-json-viewer
         *ngIf="expanded === 'edit'"
