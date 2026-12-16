@@ -84,6 +84,8 @@ export class JsonMapComponent implements OnChanges {
   @Input() searchScope: JmSearchScope = 'all';
   /** Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". */
   @Input() navigable = true;
+  /** Muestra el botón flotante "Centrar nodo principal" en la esquina inferior derecha. */
+  @Input() centerButton = true;
 
   /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
   @Output() readonly nodeSelect = new EventEmitter<JmNode>();
@@ -158,6 +160,19 @@ export class JsonMapComponent implements OnChanges {
     this.scale = 1;
     this.translateX = 0;
     this.translateY = 0;
+  }
+
+  /**
+   * Centra en pantalla el nodo principal (la raíz que se está viendo), sin cambiar el zoom.
+   * Útil cuando el mapa es muy alto y la raíz queda lejos.
+   */
+  centerRoot(): void {
+    const item = this.layout?.nodes.find((n) => n.node.id === this.viewRoot?.id) ?? this.layout?.nodes[0];
+    if (!item) {
+      return;
+    }
+    this.centerOn(item.x + item.width / 2, item.y + item.height / 2);
+    this.cdr.markForCheck();
   }
 
   /** Despliega todos los nodos. */
@@ -475,9 +490,14 @@ export class JsonMapComponent implements OnChanges {
     if (!item) {
       return;
     }
+    this.centerOn(item.x + item.width / 2, item.y + item.height / 2);
+  }
+
+  /** Mueve el mapa para que el punto (x, y) del dibujo quede en el centro, sin cambiar el zoom. */
+  private centerOn(x: number, y: number): void {
     const rect = this.host.nativeElement.getBoundingClientRect();
-    this.translateX = rect.width / 2 - (item.x + item.width / 2) * this.scale;
-    this.translateY = rect.height / 2 - (item.y + item.height / 2) * this.scale;
+    this.translateX = rect.width / 2 - x * this.scale;
+    this.translateY = rect.height / 2 - y * this.scale;
   }
 
   private relayout(): void {

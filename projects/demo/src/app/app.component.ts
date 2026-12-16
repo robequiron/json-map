@@ -404,6 +404,7 @@ export class AppComponent implements OnInit {
         label: 'Ver',
         submenu: [
           { label: 'Expandir todo', click: () => this.expandAll() },
+          { label: 'Centrar nodo principal', click: () => this.map?.centerRoot() },
           { label: 'Restablecer vista', click: () => this.resetView() },
           { type: 'separator' },
           ...[null, 1, 2].map(

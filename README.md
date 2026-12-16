@@ -15,9 +15,11 @@ El árbol se carga fuera del componente y se le pasa por input, así cada pieza 
 
 Es un workspace de Angular 15 con dos proyectos: la librería (`projects/json-map`) y una app de demo (`projects/demo`).
 
-**Versiones:** el workspace usa **Angular 15.1.1** fijo (`@angular/*`, `@angular/cli` y `@angular-devkit/build-angular` en `15.1.1`, `ng-packagr` 15.1.2 y TypeScript ~4.9.4). La librería publicada pide `^15.0.0`, así que sirve en cualquier aplicación Angular 15. Node 14, 16 o 18.
+**Versiones:** el workspace usa **Angular 15.2.10**, la última de Angular 15 (`@angular/*` en `15.2.10`; `@angular/cli` y `@angular-devkit/build-angular` en `15.2.11`; `ng-packagr` 15.2.2 y TypeScript ~4.9.4), pensando en la app de Electron. La librería publicada pide `^15.0.0`, así que sirve en cualquier aplicación Angular 15. Node 14, 16 o 18.
 
 El fichero `.npmrc` lleva `legacy-peer-deps=true` porque `@robequiron/json-viewer` 1.1.0, que solo usa la demo, declara Angular `^15.2.0`. Se puede quitar cuando json-viewer declare `^15.0.0`.
+
+La demo usa también **PrimeNG 15.4.1** (el `p-dropdown` con filtro del desplegable Raíz, con su tema `lara-light-blue`) y `primeicons`. PrimeNG necesita `@angular/router` (15.2.10, como el resto). 15.4.1 es la última versión libre de PrimeNG 15; las 15.4.x-lts posteriores son de pago (LTS con licencia). La librería no depende de PrimeNG.
 
 ```bash
 npm install
@@ -41,7 +43,7 @@ Para publicar: sube la versión en `projects/json-map/package.json`, prueba con 
 En la demo:
 
 - **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS).
-- **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador.
+- **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Con más de 100 JSON usa scroll virtual.
 - **Conexión con token:** **Archivo → Cargar desde la URL…** abre un diálogo con la `baseUrl`, el fichero raíz y un campo para pegar el token, copiado del navegador en el que ya has iniciado sesión. Se envía como `Authorization: Bearer …` en cada petición (si lo pegas ya con `Bearer `, se respeta). Solo se guarda en memoria: no se escribe en ningún fichero y al recargar la página hay que volver a pegarlo.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
   - **Archivo:** Cargar desde la URL…, Abrir carpeta de JSON…, Todos los JSON (#), Exportar a PDF… y Recargar.
@@ -112,6 +114,7 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `searchPlaceholder` | `string` | Texto de ayuda del buscador. Por defecto `Buscar fichero, propiedad o valor` |
 | Input | `searchScope` | `'all' \| 'name' \| 'content'` | Dónde busca: todo, solo el nombre del fichero o solo el contenido. Por defecto `all` |
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
+| Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
@@ -136,6 +139,20 @@ Cómo se ve cada estado:
 | `cycle` / `max-depth` | Gris con borde discontinuo |
 
 Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()` vuelve al zoom inicial, `expandAll()` despliega todo, `setRoot(nodo)` y `resetRoot()` cambian la raíz mostrada, `search(texto)` busca, `goToMatch(1 | -1)` va al resultado siguiente o anterior y `clearSearch()` borra la búsqueda.
+
+### Centrar el nodo principal
+
+Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior derecha (icono de casa) la centra en pantalla, sin cambiar el zoom. Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
+
+```ts
+@ViewChild(JsonMapComponent) map?: JsonMapComponent;
+
+centrar(): void {
+  this.map?.centerRoot(); // centra la raíz que se está viendo (la de "Ver desde aquí", si la hay)
+}
+```
+
+En la demo también está en **Ver → Centrar nodo principal**.
 
 ### Navegación: ver desde un item
 

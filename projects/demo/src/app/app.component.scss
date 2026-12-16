@@ -267,3 +267,8 @@ pre {
     padding: 0;
   }
 }
+
+// Desplegable Raíz (p-dropdown): ancho fijo para que los nombres largos no muevan la barra.
+:host ::ng-deep .root-dropdown {
+  width: 320px;
+}

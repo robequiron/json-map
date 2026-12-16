@@ -131,3 +131,13 @@
     </g>
   </g>
 </svg>
+
+<button
+  type="button"
+  class="jm-center"
+  *ngIf="centerButton && layout"
+  title="Centrar el nodo principal"
+  (click)="centerRoot()"
+>
+  <i class="pi pi-home" aria-hidden="true"></i>
+</button>

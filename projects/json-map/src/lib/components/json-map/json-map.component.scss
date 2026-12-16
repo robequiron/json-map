@@ -280,3 +280,27 @@
   fill: var(--jm-label-color);
   font-style: italic;
 }
+
+// Botón flotante "Centrar nodo principal".
+.jm-center {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--jm-node-text);
+  cursor: pointer;
+  background: var(--jm-node-background);
+  border: var(--jm-border-width) solid var(--jm-node-border);
+  border-radius: var(--jm-node-radius);
+
+  &:hover {
+    color: var(--jm-action-hover-icon);
+    background: var(--jm-action-hover-background);
+  }
+}

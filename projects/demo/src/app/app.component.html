@@ -15,9 +15,19 @@
   <ng-template #folderRoot>
     <label>
       Raíz
-      <select [(ngModel)]="rootFile" (ngModelChange)="loadFromFolder()">
-        <option *ngFor="let f of folderFiles" [value]="f">{{ f }}</option>
-      </select>
+      <!-- p-dropdown de PrimeNG con el filtro dentro del propio desplegable. -->
+      <p-dropdown
+        styleClass="root-dropdown"
+        [options]="folderFiles"
+        [(ngModel)]="rootFile"
+        (onChange)="loadFromFolder()"
+        [filter]="true"
+        filterPlaceholder="Filtrar…"
+        emptyFilterMessage="Ningún JSON contiene ese texto"
+        appendTo="body"
+        [virtualScroll]="folderFiles.length > 100"
+        [virtualScrollItemSize]="32"
+      ></p-dropdown>
     </label>
     <button type="button" (click)="loadFromUrl()">Volver al ejemplo</button>
   </ng-template>
