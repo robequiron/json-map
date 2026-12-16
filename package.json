@@ -16,7 +16,8 @@
     "publish:json-map": "npm run build && npm publish ./dist/json-map --access public",
     "demo:documents": "node projects/demo/scripts/build-documents.mjs",
     "electron:start": "npm run demo:documents && ng build demo && electron .",
-    "electron:dist": "npm run demo:documents && ng build demo && electron-builder --mac dmg"
+    "electron:dist": "npm run demo:documents && ng build demo && electron-builder --mac dmg",
+    "electron:dist:win": "npm run demo:documents && ng build demo && electron-builder --win --x64"
   },
   "dependencies": {
     "@angular/animations": "15.2.10",
@@ -59,6 +60,21 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}.${ext}"
     }
   }
 }

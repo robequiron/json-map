@@ -62,6 +62,7 @@ La demo también se abre como aplicación de escritorio con **Electron 45.7.0**,
 |---|---|
 | `npm run electron:start` | Compila la demo (`dist/demo`) y la abre en Electron, sin servidor |
 | `npm run electron:dist` | Compila la demo y genera el instalador `.dmg` de Mac en `release/` |
+| `npm run electron:dist:win` | Compila la demo y genera los ejecutables de Windows (64 bits) en `release/`: instalador y portable |
 
 Cómo está montado (`electron/main.js`):
 
@@ -83,6 +84,19 @@ npm run electron:dist  # → release/JSON Map-0.2.0-arm64.dmg en un Mac con Appl
 - El nombre y la versión salen de `build.productName` y de `version` en el `package.json` de la raíz.
 - El `.dmg` **no está firmado** con un certificado de Apple. Al abrir la app la primera vez, macOS avisa de que es de un desarrollador no identificado: clic derecho sobre la app → **Abrir** → **Abrir**. Para distribuirla sin aviso hace falta una cuenta de Apple Developer y firmar y notarizar.
 - `release/` está en `.gitignore`.
+
+### Generar el programa para Windows
+
+```bash
+npm run electron:dist:win
+# → release/JSON Map-Setup-0.2.0.exe     instalador (deja elegir la carpeta de instalación)
+# → release/JSON Map-Portable-0.2.0.exe  portable: un solo .exe que se ejecuta sin instalar
+```
+
+- Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. `signAndEditExecutable: false` evita que haga falta Wine en el Mac; a cambio, el `.exe` no lleva firma ni los datos de versión de Windows editados.
+- Es para Windows de 64 bits (`--x64`), que es lo habitual. Para equipos ARM, `npx electron-builder --win --arm64` después de `ng build demo`.
+- Como no va firmado, Windows SmartScreen avisa la primera vez ("Windows protegió su PC"): **Más información** → **Ejecutar de todas formas**. Para distribuirlo sin aviso hace falta un certificado de firma de código.
+- Las reglas editadas se guardan en `%APPDATA%\JSON Map\rules.json`.
 
 ## Uso rápido
 
