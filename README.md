@@ -42,16 +42,47 @@ Para publicar: sube la versión en `projects/json-map/package.json`, prueba con 
 
 En la demo:
 
-- **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS).
-- **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Con más de 100 JSON usa scroll virtual.
-- **Conexión con token:** **Archivo → Cargar desde la URL…** abre un diálogo con la `baseUrl`, el fichero raíz y un campo para pegar el token, copiado del navegador en el que ya has iniciado sesión. Se envía como `Authorization: Bearer …` en cada petición (si lo pegas ya con `Bearer `, se respeta). Solo se guarda en memoria: no se escribe en ningún fichero y al recargar la página hay que volver a pegarlo.
+- **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS). Con una carpeta o un CSV cargado, **Volver al ejemplo** restaura la `baseUrl` y la raíz del ejemplo.
+- **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
-  - **Archivo:** Cargar desde la URL…, Abrir carpeta de JSON…, Todos los JSON (#), Exportar a PDF… y Recargar.
+  - **Archivo:** Abrir carpeta de JSON…, Importar CSV…, Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Importar CSV), vuelve a `#`, no a un fichero suelto.
+  - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
+  - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
-  - **Herramientas:** Input `[config]` y Reglas a pantalla completa (las reglas se pueden editar en caliente) y Volver a leer rules.json. Si `rules.json` tiene un error, el menú se pone en rojo.
+  - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc.
 - **Acciones:** al pasar el ratón por un nodo salen los botones, definidos en `projects/demo/src/assets/node-actions.json`; la última pulsada se ve arriba del panel derecho.
 - **Clic en un nodo:** a la derecha aparece lo que emite `nodeSelect`, con el `content` en [@robequiron/json-viewer](https://www.npmjs.com/package/@robequiron/json-viewer) (buscador, plegado y copiar). La demo usa ese visor, pero la librería json-map no depende de él.
+
+## App de escritorio (Electron)
+
+La demo también se abre como aplicación de escritorio con **Electron 45.7.0**, y **electron-builder 26.18.0** genera el instalador. La librería no cambia: Electron solo envuelve la demo. Lo instala `npm install` como el resto (son dependencias de desarrollo).
+
+| Script | Qué hace |
+|---|---|
+| `npm run electron:start` | Compila la demo (`dist/demo`) y la abre en Electron, sin servidor |
+| `npm run electron:dist` | Compila la demo y genera el instalador `.dmg` de Mac en `release/` |
+
+Cómo está montado (`electron/main.js`):
+
+- La demo se sirve con un protocolo propio, `app://demo/`, y no con `file://`, porque con `file://` Chromium bloquea las peticiones a `assets` (`rules.json`, `node-actions.json`, los JSON de ejemplo) y la demo no cargaría nada.
+- La ventana usa `contextIsolation`, `sandbox` y sin `nodeIntegration`: la página no tiene acceso a Node.
+- Menú nativo mínimo (el de la app en Mac, Edición, Ver y Ventana) para que funcionen Copiar/Pegar, Recargar y las herramientas de desarrollo. Los menús Archivo / Ver / Herramientas siguen siendo los de la barra de la demo; como están definidos como datos (`get menus()`), el siguiente paso es pasarlos al menú nativo.
+- Los enlaces `http(s)` externos se abren en el navegador del sistema.
+- **Reglas guardadas.** En la app de escritorio, las reglas que editas en **Herramientas → Reglas** (Editar y Ctrl/⌘ + Enter) se guardan al aplicarlas y se usan al volver a abrir la app. El `rules.json` original va dentro de la app y no se toca: las editadas se guardan aparte, en la carpeta de datos de la app (en Mac, `~/Library/Application Support/JSON Map/rules.json`). **Restaurar original** (solo en el visor de reglas) borra las guardadas y vuelve a las de `assets/rules.json`. Si las guardadas no son válidas, se avisa en la consola y se usan las originales. En el navegador los cambios siguen durando solo mientras la página está abierta.
+- `electron/preload.js` es el puente entre la página y Electron: solo expone `window.jsonMapDesktop` con `loadRules`, `saveRules` y `resetRules`.
+
+### Generar el `.dmg`
+
+```bash
+npm install            # la primera vez, o cuando cambien las dependencias
+npm run electron:dist  # → release/JSON Map-0.2.0-arm64.dmg en un Mac con Apple Silicon
+```
+
+- Se genera para la arquitectura del Mac donde se ejecuta (Apple Silicon → `arm64`, Intel → `x64`). Para los dos a la vez: `npx electron-builder --mac dmg --arm64 --x64` después de `ng build demo`.
+- El nombre y la versión salen de `build.productName` y de `version` en el `package.json` de la raíz.
+- El `.dmg` **no está firmado** con un certificado de Apple. Al abrir la app la primera vez, macOS avisa de que es de un desarrollador no identificado: clic derecho sobre la app → **Abrir** → **Abrir**. Para distribuirla sin aviso hace falta una cuenta de Apple Developer y firmar y notarizar.
+- `release/` está en `.gitignore`.
 
 ## Uso rápido
 
@@ -115,6 +146,7 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `searchScope` | `'all' \| 'name' \| 'content'` | Dónde busca: todo, solo el nombre del fichero o solo el contenido. Por defecto `all` |
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
 | Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
+| Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
@@ -142,7 +174,7 @@ Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()`
 
 ### Centrar el nodo principal
 
-Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior derecha (icono de casa) la centra en pantalla, sin cambiar el zoom. Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
+Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior derecha (icono de casa) la centra en pantalla, sin cambiar el zoom. Además, por defecto el mapa se centra solo al cargar un árbol nuevo (`[centerOnLoad]="false"` para no hacerlo). Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
 
 ```ts
 @ViewChild(JsonMapComponent) map?: JsonMapComponent;
@@ -244,16 +276,7 @@ this.loader.loadTree('widget.summary.json', {
 });
 ```
 
-**Con token u otras cabeceras:**
-
-```ts
-this.loader.loadTree('widget.config.json', {
-  baseUrl: 'https://mi-servidor/config/',
-  headers: { Authorization: `Bearer ${token}` },
-});
-```
-
-Si tu aplicación ya añade el token con un `HttpInterceptor`, no hace falta: el servicio usa `HttpClient`, así que el interceptor actúa también sobre sus peticiones.
+**Con token:** si el servidor pide autenticación, añade el token con un `HttpInterceptor` en tu aplicación. El servicio usa `HttpClient`, así que el interceptor actúa también sobre sus peticiones.
 
 Si siempre se usa la misma configuración, se puede dejar fija con `JsonMapModule.forRoot({ baseUrl: '...' })` y llamar solo a `loadTree('widget.summary.json')`.
 

@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { DemoDesktopBridge } from './models/desktop-bridge.model';
 import { csvToDocuments } from './csv-import';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
@@ -32,6 +33,10 @@ const MAP_MIN_WIDTH = 240;
  * Muestra el uso normal: la app carga el árbol con el servicio y se lo pasa al mapa por
  * `[data]`, junto con `[config]`. Al hacer clic en un nodo (`nodeSelect`) se ve su JSON a la derecha.
  */
+/** Origen y raíz del ejemplo de assets (y de "Volver al ejemplo"). */
+const DEFAULT_BASE_URL = 'assets/config/';
+const DEFAULT_ROOT_FILE = 'widget.config.json';
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -53,13 +58,10 @@ export class AppComponent implements OnInit {
   readonly themes = DEMO_THEMES;
   /** Origen de los JSON: una URL (servidor o assets) o una carpeta del ordenador. */
   source: 'url' | 'folder' = 'url';
-  baseUrl = 'assets/config/';
-  rootFile = 'widget.config.json';
-  /**
-   * Token para Cargar desde la URL. Se copia del navegador en el que ya se ha iniciado sesión y se pega
-   * en el diálogo. Solo vive en memoria: no se guarda en ningún fichero ni en el navegador.
-   */
-  token = '';
+  baseUrl = DEFAULT_BASE_URL;
+  rootFile = DEFAULT_ROOT_FILE;
+  /** True si lo que se ve es el bosque "#" (Todos los JSON o Importar CSV); Recargar vuelve a él. */
+  forest = false;
   /** Fichero con las reglas para reconocer referencias. Se lee al arrancar. */
   readonly rulesUrl = 'assets/rules.json';
   /** Reglas que se pasan al servicio en cada carga; se editan en el panel "Reglas". */
@@ -82,6 +84,11 @@ export class AppComponent implements OnInit {
   lastAction: string | null = null;
   /** Ficheros de la carpeta elegida, por ruta relativa. */
   folderFiles: string[] = [];
+  /**
+   * Opciones del desplegable Raíz como objetos { label, value }. Con un array de textos y scroll virtual,
+   * el filtro de p-dropdown (PrimeNG 15.4.1) no mostraba bien los resultados.
+   */
+  folderOptions: { label: string; value: string }[] = [];
   theme: DemoTheme = DEMO_THEMES[0];
   /** Niveles desplegados al cargar; null = todo. */
   expandDepth: number | null = null;
@@ -98,7 +105,9 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'connection' | 'compose' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | null = null;
+  /** Versión de la demo, para Ayuda → Acerca de. */
+  readonly demoVersion = '0.2.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
 
@@ -106,11 +115,16 @@ export class AppComponent implements OnInit {
   private resizeStartX = 0;
   private resizeStartWidth = 0;
 
+  /** Ruta de las reglas guardadas en la app de escritorio, o null si se usan las originales. */
+  savedRulesPath: string | null = null;
+  /** Puente con Electron (electron/preload.js). undefined en el navegador. */
+  readonly desktop = (window as unknown as { jsonMapDesktop?: DemoDesktopBridge }).jsonMapDesktop;
+
   constructor(private readonly loader: JsonTreeLoaderService, private readonly http: HttpClient) {}
 
   ngOnInit(): void {
     this.updateConfig();
-    this.loadRulesFile();
+    this.loadRules();
     this.loadActionsFile();
   }
 
@@ -162,6 +176,34 @@ export class AppComponent implements OnInit {
    * Lee las reglas de assets/rules.json y recarga el árbol con ellas.
    * Si el fichero no se puede leer o no es válido, avisa y usa las de demo-rules.ts.
    */
+  /**
+   * Al arrancar: en la app de escritorio, si hay reglas guardadas y son válidas, se usan esas; si no (o en
+   * el navegador), las originales de assets/rules.json.
+   */
+  loadRules(): void {
+    if (!this.desktop) {
+      this.loadRulesFile();
+      return;
+    }
+    this.desktop.loadRules().then(
+      (saved) => {
+        const problem = saved ? this.checkRules(saved.rules) : 'sin reglas guardadas';
+        if (!saved || problem) {
+          if (saved) {
+            console.warn(`[json-map demo] Las reglas guardadas (${saved.path}) no son válidas: ${problem} Se usan las originales.`);
+          }
+          this.loadRulesFile();
+          return;
+        }
+        this.rules = saved.rules as JmReferenceRule[];
+        this.savedRulesPath = saved.path;
+        this.rulesError = null;
+        this.reload();
+      },
+      () => this.loadRulesFile(),
+    );
+  }
+
   loadRulesFile(): void {
     this.http.get<unknown>(this.rulesUrl).subscribe({
       next: (value) => {
@@ -185,8 +227,9 @@ export class AppComponent implements OnInit {
   /** Uso normal de la librería: el servicio descarga los JSON y el árbol se pasa al mapa. */
   loadFromUrl(): void {
     this.source = 'url';
+    this.forest = false;
     this.startLoading();
-    this.loader.loadTree(this.rootFile, { baseUrl: this.baseUrl, rules: this.rules, headers: this.authHeaders }).subscribe({
+    this.loader.loadTree(this.rootFile, { baseUrl: this.baseUrl, rules: this.rules }).subscribe({
       next: (tree) => this.setTree(tree),
       error: (e: unknown) => this.setError(e),
     });
@@ -198,6 +241,7 @@ export class AppComponent implements OnInit {
    * ejemplo del backend (assets/documents.json), igual que haría la aplicación con la de verdad.
    */
   loadAll(): void {
+    this.forest = true;
     this.startLoading();
     const options = { rules: this.rules, nameKey: this.documentNameKey, valueKey: this.documentValueKey };
     if (this.source === 'folder') {
@@ -215,29 +259,6 @@ export class AppComponent implements OnInit {
         }),
       error: (e: unknown) => this.setError(e),
     });
-  }
-
-  /**
-   * Cabecera Authorization con el token pegado. Si se pega sin "Bearer ", se le añade.
-   * Sin token, no se envía ninguna cabecera.
-   */
-  get authHeaders(): Record<string, string> | undefined {
-    const token = this.token.trim();
-    if (!token) {
-      return undefined;
-    }
-    return { Authorization: /^bearer\s/i.test(token) ? token : `Bearer ${token}` };
-  }
-
-  /** Abre el diálogo de conexión: baseUrl, raíz y token. */
-  openConnection(): void {
-    this.expanded = 'connection';
-  }
-
-  /** Botón Conectar del diálogo: carga desde la URL con el token y cierra el diálogo. */
-  connect(): void {
-    this.expanded = null;
-    this.loadFromUrl();
   }
 
   /** Lee una carpeta de JSON del ordenador. Los ficheros no salen del navegador. */
@@ -259,6 +280,7 @@ export class AppComponent implements OnInit {
     }
     this.folderContents = contents;
     this.folderFiles = Object.keys(contents).sort();
+    this.folderOptions = this.folderFiles.map((f) => ({ label: f, value: f }));
     this.rootFile = this.folderFiles.includes(this.rootFile) ? this.rootFile : this.folderFiles[0];
     this.source = 'folder';
     input.value = '';
@@ -283,9 +305,22 @@ export class AppComponent implements OnInit {
     }
     this.folderContents = contents;
     this.folderFiles = Object.keys(contents).sort();
+    this.folderOptions = this.folderFiles.map((f) => ({ label: f, value: f }));
     this.rootFile = this.folderFiles.includes(this.rootFile) ? this.rootFile : this.folderFiles[0];
     this.source = 'folder';
     this.loadAll();
+  }
+
+  /**
+   * Cambio en el desplegable Raíz. Con un fichero elegido, lo muestra como raíz; al limpiarlo con la X
+   * (showClear) no queda ninguno elegido y se muestran todos los JSON con la raíz "#".
+   */
+  onRootSelect(): void {
+    if (this.rootFile) {
+      this.loadFromFolder();
+    } else {
+      this.loadAll();
+    }
   }
 
   /** Igual que el servicio, pero leyendo de la carpeta en lugar de por HTTP. */
@@ -303,8 +338,24 @@ export class AppComponent implements OnInit {
     );
   }
 
+  /**
+   * Botón "Volver al ejemplo": deja la carpeta o el CSV y carga el ejemplo de assets con su raíz.
+   * Sin esto, se pedía al servidor el fichero elegido en el CSV, que no está en assets, y daba error.
+   */
+  backToExample(): void {
+    this.folderContents = {};
+    this.folderFiles = [];
+    this.folderOptions = [];
+    this.baseUrl = DEFAULT_BASE_URL;
+    this.rootFile = DEFAULT_ROOT_FILE;
+    this.loadFromUrl();
+  }
+
+  /** Vuelve a cargar lo que se está viendo: el bosque "#", la carpeta/CSV con su raíz, o la URL. */
   reload(): void {
-    if (this.source === 'folder') {
+    if (this.forest) {
+      this.loadAll();
+    } else if (this.source === 'folder') {
       this.loadFromFolder();
     } else {
       this.loadFromUrl();
@@ -324,11 +375,27 @@ export class AppComponent implements OnInit {
     this.rulesError = null;
     this.rules = value as JmReferenceRule[];
     this.reload();
+    // En la app de escritorio, las reglas válidas se guardan en disco y se usan al volver a abrirla.
+    this.desktop?.saveRules(this.rules).then(
+      (path) => (this.savedRulesPath = path),
+      (e: unknown) => (this.rulesError = `No se han podido guardar las reglas: ${e instanceof Error ? e.message : e}`),
+    );
   }
 
-  /** Descarta los cambios hechos en el visor y vuelve a leer rules.json. */
+  /**
+   * Vuelve a las reglas originales de assets/rules.json. En la app de escritorio, además borra las
+   * guardadas, así que al volver a abrirla también se usan las originales.
+   */
   resetRules(): void {
-    this.loadRulesFile();
+    const done = (): void => {
+      this.savedRulesPath = null;
+      this.loadRulesFile();
+    };
+    if (this.desktop) {
+      this.desktop.resetRules().then(done, done);
+    } else {
+      done();
+    }
   }
 
   /** Crea un objeto nuevo para que el mapa detecte el cambio en su input `config`. */
@@ -390,7 +457,6 @@ export class AppComponent implements OnInit {
       {
         label: 'Archivo',
         submenu: [
-          { label: 'Cargar desde la URL…', click: () => this.openConnection() },
           { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
           { label: 'Importar CSV…', click: () => this.csvInput?.nativeElement.click() },
           { label: 'Todos los JSON (#)', click: () => this.loadAll() },
@@ -430,9 +496,20 @@ export class AppComponent implements OnInit {
         label: 'Herramientas',
         alert: !!this.rulesError,
         submenu: [
-          { label: 'Input [config]', click: () => this.openTool('config') },
+          // Input [config] es para la demo web (showcase de la librería); en la app de escritorio no hace falta.
+          ...(this.desktop ? [] : [{ label: 'Input [config]', click: () => this.openTool('config') }]),
           { label: this.rulesError ? 'Reglas (con error)' : 'Reglas', alert: !!this.rulesError, click: () => this.openTool('rules') },
-          { label: 'Volver a leer rules.json', click: () => this.resetRules() },
+        ],
+      },
+      {
+        label: 'Ayuda',
+        submenu: [
+          {
+            label: 'Documentación (README)',
+            click: () => window.open('https://github.com/robequiron/json-map#readme', '_blank'),
+          },
+          { type: 'separator' },
+          { label: 'Acerca de json-map', click: () => (this.expanded = 'about') },
         ],
       },
     ];

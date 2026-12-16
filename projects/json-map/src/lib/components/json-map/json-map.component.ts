@@ -86,6 +86,11 @@ export class JsonMapComponent implements OnChanges {
   @Input() navigable = true;
   /** Muestra el botón flotante "Centrar nodo principal" en la esquina inferior derecha. */
   @Input() centerButton = true;
+  /**
+   * Al recibir un árbol nuevo en `data`, centra el nodo principal (como el botón de la casa), para que no
+   * quede debajo del buscador o fuera de la vista. Con false, el mapa empieza arriba a la izquierda.
+   */
+  @Input() centerOnLoad = true;
 
   /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
   @Output() readonly nodeSelect = new EventEmitter<JmNode>();
@@ -144,6 +149,10 @@ export class JsonMapComponent implements OnChanges {
       this.collapsed = initialCollapsed(this.data, this.resolved.layout.initialExpandDepth);
       this.selectedId = null;
       this.resetView();
+      if (this.centerOnLoad && !this.searchText) {
+        // Se espera a que se calcule la disposición y se pinte el mapa para conocer su tamaño.
+        setTimeout(() => this.centerRoot());
+      }
       if (this.searchText) {
         this.search(this.searchText);
         return;

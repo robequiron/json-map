@@ -6,3 +6,6 @@
 
 # Exportaciones CSV reales de la configuración del servidor: no se suben
 /projects/demo/src/assets/*.csv
+
+# Instaladores de Electron (npm run electron:dist)
+/release

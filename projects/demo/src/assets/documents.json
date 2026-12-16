@@ -173,18 +173,10 @@
     "value": {
       "wcList": [
         [
-          {
-            "widgetprop": "widget.config.resoruce.json"
-          },
-          {
-            "widgetprop": "widget.config.condition.json"
-          },
-          {
-            "widgetprop": "widget.config.observation.json"
-          },
-          {
-            "widgetprop": "widget.config.questionnaire.json"
-          }
+          "prop:widget.config.resoruce.json",
+          "prop:widget.config.condition.json",
+          "prop:widget.config.observation.json",
+          "prop:widget.config.questionnaire.json"
         ],
         []
       ]

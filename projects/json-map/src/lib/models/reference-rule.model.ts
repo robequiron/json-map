@@ -46,11 +46,6 @@ export interface JmLoaderConfig {
   rules: JmReferenceRule[];
   /** Profundidad máxima del árbol, para no cargar sin fin. Por defecto 20. */
   maxDepth?: number;
-  /**
-   * Cabeceras HTTP que se envían en cada petición de `loadTree`, p. ej. `{ "Authorization": "Bearer …" }`.
-   * Si la aplicación ya añade el token con un HttpInterceptor, no hace falta: el servicio usa HttpClient.
-   */
-  headers?: Record<string, string>;
 }
 
 /** Función que descarga un fichero y devuelve su contenido ya convertido desde JSON. */

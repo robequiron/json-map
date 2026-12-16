@@ -1,37 +1,4 @@
 <header class="toolbar">
-  <h1>json-map <small>demo 0.2.0</small></h1>
-
-  <ng-container *ngIf="source === 'url'; else folderRoot">
-    <label>
-      baseUrl
-      <input class="url" [(ngModel)]="baseUrl" (keyup.enter)="loadFromUrl()" />
-    </label>
-    <label>
-      Raíz
-      <input class="root" [(ngModel)]="rootFile" (keyup.enter)="loadFromUrl()" />
-    </label>
-    <button type="button" (click)="loadFromUrl()">Cargar</button>
-  </ng-container>
-  <ng-template #folderRoot>
-    <label>
-      Raíz
-      <!-- p-dropdown de PrimeNG con el filtro dentro del propio desplegable. -->
-      <p-dropdown
-        styleClass="root-dropdown"
-        [options]="folderFiles"
-        [(ngModel)]="rootFile"
-        (onChange)="loadFromFolder()"
-        [filter]="true"
-        filterPlaceholder="Filtrar…"
-        emptyFilterMessage="Ningún JSON contiene ese texto"
-        appendTo="body"
-        [virtualScroll]="folderFiles.length > 100"
-        [virtualScrollItemSize]="32"
-      ></p-dropdown>
-    </label>
-    <button type="button" (click)="loadFromUrl()">Volver al ejemplo</button>
-  </ng-template>
-
   <!-- Barra de menús: se define en menus (app.component.ts); en Electron pasará a la barra nativa -->
   <nav class="menubar" (click)="$event.stopPropagation()">
     <div class="menubar__menu" *ngFor="let menu of menus; trackBy: trackMenu">
@@ -58,6 +25,45 @@
       </div>
     </div>
   </nav>
+
+
+  <ng-container *ngIf="source === 'url'; else folderRoot">
+    <label>
+      baseUrl
+      <input class="url" [(ngModel)]="baseUrl" (keyup.enter)="loadFromUrl()" />
+    </label>
+    <label>
+      Raíz
+      <input class="root" [(ngModel)]="rootFile" (keyup.enter)="loadFromUrl()" />
+    </label>
+    <button type="button" (click)="loadFromUrl()">Cargar</button>
+  </ng-container>
+  <ng-template #folderRoot>
+    <label>
+      Raíz
+      <!-- p-dropdown de PrimeNG con el filtro dentro del propio desplegable. -->
+      <p-dropdown
+        styleClass="root-dropdown"
+        [options]="folderOptions"
+        optionLabel="label"
+        optionValue="value"
+        filterBy="label"
+        filterMatchMode="contains"
+        [(ngModel)]="rootFile"
+        (onChange)="onRootSelect()"
+        [showClear]="true"
+        placeholder="Todos los JSON (#)"
+        [filter]="true"
+        [resetFilterOnHide]="true"
+        filterPlaceholder="Filtrar…"
+        emptyFilterMessage="Ningún JSON contiene ese texto"
+        appendTo="body"
+        scrollHeight="400px"
+      ></p-dropdown>
+    </label>
+    <button type="button" (click)="backToExample()">Volver al ejemplo</button>
+  </ng-template>
+
 
   <!-- Selector de carpeta oculto: lo abre Archivo → Abrir carpeta de JSON… -->
   <input #folderInput class="hidden-input" type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
@@ -142,12 +148,12 @@
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
+      <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
       <strong *ngIf="expanded === 'rules'">Reglas</strong>
-      <strong *ngIf="expanded === 'connection'">Cargar desde la URL</strong>
       <ng-container *ngIf="expanded === 'rules'">
         <button type="button" class="link" (click)="rulesViewer?.edit()">Editar</button>
-        <button type="button" class="link" (click)="resetRules()">Restaurar</button>
+        <button type="button" class="link" (click)="resetRules()">Restaurar original</button>
       </ng-container>
       <strong *ngIf="expanded === 'edit'">Editar {{ selected?.file }}</strong>
       <span class="hint" *ngIf="expanded === 'edit'">Ctrl/⌘ + Enter aplica · los cambios se quedan en memoria, no en el fichero</span>
@@ -171,40 +177,33 @@
         [editable]="true"
         (valueEdit)="onContentEdit($event)"
       ></jv-json-viewer>
+      <div class="about" *ngIf="expanded === 'about'">
+        <h2>json-map <small>demo {{ demoVersion }}</small></h2>
+        <p>Mapa de ficheros JSON de configuración que se referencian entre sí.</p>
+        <p>
+          Librería <code>@robequiron/json-map</code> para Angular 15 · Licencia MIT ·
+          <a href="https://github.com/robequiron/json-map" target="_blank" rel="noopener">github.com/robequiron/json-map</a>
+        </p>
+        <p class="hint">Roberto Guerra</p>
+      </div>
       <div class="overlay__intro" *ngIf="expanded === 'rules'">
         <p class="hint">
-          Se leen de <code>{{ rulesUrl }}</code> y se pasan al servicio:
-          <code>loadTree(raíz, {{ '{' }} baseUrl, rules {{ '}' }})</code>. Puedes probar cambios aquí (Editar y
-          Ctrl/⌘ + Enter); para que se queden, cámbialos en el fichero. Restaurar vuelve a leer el fichero.
+          Se pasan al servicio: <code>loadTree(raíz, {{ '{' }} baseUrl, rules {{ '}' }})</code>. Edítalas con Editar y
+          Ctrl/⌘ + Enter.
+          <ng-container *ngIf="desktop; else browserHint">
+            Al aplicarlas se guardan y se usan al volver a abrir la app.
+            <span *ngIf="savedRulesPath">Ahora se usan las guardadas en <code>{{ savedRulesPath }}</code>.</span>
+            <span *ngIf="!savedRulesPath">Ahora se usan las originales de <code>{{ rulesUrl }}</code>.</span>
+            Restaurar original borra las guardadas y vuelve a las de <code>{{ rulesUrl }}</code>.
+          </ng-container>
+          <ng-template #browserHint>
+            Se leen de <code>{{ rulesUrl }}</code>. En el navegador los cambios solo duran mientras la página está
+            abierta; para que se queden, cámbialos en el fichero o usa la app de escritorio. Restaurar original
+            vuelve a leer el fichero.
+          </ng-template>
         </p>
         <div class="error-inline" *ngIf="rulesError">{{ rulesError }}</div>
       </div>
-      <form class="connection" *ngIf="expanded === 'connection'" (ngSubmit)="connect()">
-        <label>
-          baseUrl
-          <input name="baseUrl" [(ngModel)]="baseUrl" placeholder="https://mi-servidor/config/" />
-        </label>
-        <label>
-          Fichero raíz
-          <input name="root" [(ngModel)]="rootFile" placeholder="widget.config.json" />
-        </label>
-        <label>
-          Token
-          <textarea
-            name="token"
-            rows="4"
-            [(ngModel)]="token"
-            placeholder="Pega aquí el token copiado del navegador en el que has iniciado sesión"
-          ></textarea>
-        </label>
-        <p class="hint">
-          Se envía como <code>Authorization: Bearer …</code> en cada petición (si ya lo pegas con "Bearer ", se respeta).
-          Solo se guarda en memoria: al recargar la página hay que volver a pegarlo. Déjalo vacío para no enviar token.
-        </p>
-        <div class="connection__actions">
-          <button type="submit">Conectar</button>
-        </div>
-      </form>
       <div class="overlay__intro" *ngIf="expanded === 'config'">
         <p class="hint">Lo que se pasa al input <code>[config]</code> del mapa. Cambia con Tema y Desplegar.</p>
       </div>
