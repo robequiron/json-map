@@ -530,13 +530,14 @@ this.loader.loadTree('widget.summary.json', { baseUrl: 'assets/config/', rules }
 ```json
 {
   "id": "extends",
-  "keyPattern": "^\\$\\$(extends)$",
+  "keyPattern": "^\\$\\$(extends?)$",
   "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
   "merge": true
 }
 ```
 
 - `\\$` escapa el `$`, que en una expresión regular es un carácter especial.
+- `extends?` acepta `$$extends` y `$$extend` (sin "s"), que es como viene en la configuración del servidor. Sin la `?`, un fichero base que solo se hereda con `$$extend` no se enlaza y sale colgando de `#` como si nadie lo usara.
 - `(?:prop:\\s*)?` hace que el `prop:` del valor sea opcional: vale `"$$extends": "base.json"` y `"$$extends": "prop:base.json"`.
 - En el mapa, el fichero heredado sale como hijo con la línea `extends`.
 

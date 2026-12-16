@@ -16,7 +16,7 @@ import { JmReferenceRule } from '@robequiron/json-map';
 export const DEMO_RULES: JmReferenceRule[] = [
   // "$$extends": "widget.config.ext.json" (con o sin "prop:") → herencia. Va la primera para que
   // no la coja prop-value. Con merge, al componer se mezcla en el objeto en vez de crear la propiedad.
-  { id: 'extends', keyPattern: '^\\$\\$(extends)$', valuePattern: '^(?:prop:\\s*)?(.+\\.json)$', merge: true },
+  { id: 'extends', keyPattern: '^\\$\\$(extends?)$', valuePattern: '^(?:prop:\\s*)?(.+\\.json)$', merge: true },
 
   // "column": "prop:widget.resource.column.json"  → el prefijo va en el valor
   { id: 'prop-value', valuePattern: '^prop:\\s*(.+)$' },

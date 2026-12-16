@@ -1,7 +1,7 @@
 [
   {
     "id": "extends",
-    "keyPattern": "^\\$\\$(extends)$",
+    "keyPattern": "^\\$\\$(extends?)$",
     "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
     "merge": true
   },
