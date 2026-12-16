@@ -19,6 +19,7 @@ export function compileRules(rules: JmReferenceRule[]): JmCompiledRule[] {
         key: rule.keyPattern ? new RegExp(rule.keyPattern, flags) : undefined,
         value: new RegExp(rule.valuePattern, flags),
         merge: rule.merge,
+        files: rule.files,
       };
     } catch (e) {
       throw new Error(`json-map: la regla "${rule.id}" tiene un patrón no válido (${(e as Error).message})`);
@@ -41,8 +42,7 @@ export function findReferences(
       const itemPath = `${path}[${i}]`;
       const itemSegments = [...segments, i];
       if (typeof item === 'string') {
-        const ref = matchReference(arrayKey, item, itemPath, rules);
-        return ref ? [{ ...ref, segments: itemSegments }] : [];
+        return matchReference(arrayKey, item, itemPath, rules).map((ref) => ({ ...ref, segments: itemSegments }));
       }
       return findReferences(item, rules, itemPath, itemSegments);
     });
@@ -55,9 +55,9 @@ export function findReferences(
   for (const [key, value] of Object.entries(json)) {
     const currentPath = path ? `${path}.${key}` : key;
     const currentSegments = [...segments, key];
-    const ref = typeof value === 'string' ? matchReference(key, value, currentPath, rules) : null;
-    if (ref) {
-      refs.push({ ...ref, segments: currentSegments });
+    const found = typeof value === 'string' ? matchReference(key, value, currentPath, rules) : [];
+    if (found.length > 0) {
+      refs.push(...found.map((ref) => ({ ...ref, segments: currentSegments })));
     } else {
       refs.push(...findReferences(value, rules, currentPath, currentSegments));
     }
@@ -65,13 +65,16 @@ export function findReferences(
   return refs;
 }
 
-/** Prueba las reglas en orden sobre una pareja propiedad/valor y devuelve la primera que se cumple. */
+/**
+ * Prueba las reglas en orden sobre una pareja propiedad/valor. La primera que se cumple da la referencia,
+ * o varias si la regla tiene `files`. Sin regla que se cumpla, devuelve una lista vacía.
+ */
 function matchReference(
   key: string,
   value: string,
   path: string,
   rules: JmCompiledRule[],
-): Omit<JmReference, 'segments'> | null {
+): Omit<JmReference, 'segments'>[] {
   for (const rule of rules) {
     const keyMatch = rule.key ? rule.key.exec(key) : null;
     if (rule.key && !keyMatch) {
@@ -81,14 +84,19 @@ function matchReference(
     if (!valueMatch) {
       continue;
     }
-    return {
+    const captured = (valueMatch[1] ?? valueMatch[0]).trim();
+    const files = rule.files?.length
+      ? rule.files.map((t) => t.replace(/\$1/g, captured).replace(/\$0/g, value))
+      : [captured];
+    return files.map((file) => ({
       property: keyMatch?.[1] ?? key,
       rawProperty: key,
-      file: (valueMatch[1] ?? valueMatch[0]).trim(),
+      file,
       path,
       ruleId: rule.id,
       ...(rule.merge ? { merge: true } : {}),
-    };
+      ...(files.length > 1 ? { multiple: true } : {}),
+    }));
   }
-  return null;
+  return [];
 }

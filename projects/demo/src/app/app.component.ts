@@ -267,7 +267,7 @@ export class AppComponent implements OnInit {
 
   /**
    * Importa la configuración del servidor desde un CSV (una fila por fichero, el JSON escapado en una
-   * columna) y muestra todos los ficheros con la raíz virtual "#". PROVISIONAL: ver csv-import.ts.
+   * columna) y muestra todos los ficheros con la raíz virtual "#". Formatos: ver csv-import.ts.
    */
   async onCsvSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;

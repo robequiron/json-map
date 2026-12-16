@@ -19,5 +19,14 @@
     "id": "action-file",
     "keyPattern": "^(action)File$",
     "valuePattern": "^(.+\\.json)$"
+  },
+  {
+    "id": "i18n",
+    "keyPattern": "^(ohconfi18n)$",
+    "valuePattern": "^(.+)$",
+    "files": [
+      "$1.es.json",
+      "$1.en.json"
+    ]
   }
 ]

@@ -28,6 +28,14 @@ export interface JmReferenceRule {
    * propiedades del fichero se mezclan en el objeto que la contiene; las del objeto prevalecen.
    */
   merge?: boolean;
+  /**
+   * Para un valor que apunta a VARIOS ficheros. Cada texto es una plantilla del nombre de un fichero:
+   * `$1` es el fichero capturado por `valuePattern` (o el valor entero) y `$0` el valor completo.
+   * Ej.: `["$1.es.json", "$1.en.json"]` sobre `"ohconfi18n": "ohhda.i18n"` enlaza
+   * `ohhda.i18n.es.json` y `ohhda.i18n.en.json`.
+   * Al componer, la propiedad pasa a ser un objeto `{ fichero: contenido }` con uno por fichero.
+   */
+  files?: string[];
 }
 
 /** Configuración del lector de JSON. */
@@ -58,4 +66,6 @@ export interface JmCompiledRule {
   value: RegExp;
   /** Copia de `merge` de la regla original. */
   merge?: boolean;
+  /** Copia de `files` de la regla original. */
+  files?: string[];
 }

@@ -1,7 +1,17 @@
 /**
- * Importación de la configuración del servidor desde CSV (PROVISIONAL).
+ * Importación de la configuración del servidor desde CSV.
  *
- * Supuestos, a confirmar con un CSV real:
+ * Se aceptan dos formatos:
+ *
+ * 1. El CSV del servidor (se reconoce por la cabecera TYPE_PROPERTY). Separado por ";", con bloques
+ *    module / section / property, cada uno con su propia cabecera TYPE_... . Solo interesan las filas
+ *    property, con este orden de columnas:
+ *      property;MODULE_CODE;SECTION_CODE;TYPE_PROP;COD_PROP;<descProp>…</descProp>;<valueProp>…</valueProp>;
+ *    COD_PROP es el nombre del fichero y el JSON va sin escapar entre <valueProp> y </valueProp>
+ *    (puede llevar ";" dentro, por eso se lee por las etiquetas y no por el separador).
+ *    Si TYPE_PROP es JSON se parsea; si no, el valor se queda como texto.
+ *
+ * 2. Un CSV genérico, una fila por fichero, con estos supuestos:
  * - Primera fila = cabecera con los nombres de columna.
  * - Separador "," o ";" (se detecta en la cabecera). Comillas dobles como en RFC 4180: un campo entre
  *   comillas puede tener separadores y saltos de línea, y "" dentro es una comilla.
@@ -57,6 +67,9 @@ export function parseCsv(text: string): string[][] {
  * se puede leer se ignoran con un aviso en la consola.
  */
 export function csvToDocuments(text: string, nameKey: string, valueKey: string): Record<string, unknown> {
+  if (/^TYPE_PROPERTY;/m.test(text)) {
+    return serverCsvToDocuments(text);
+  }
   const [header, ...rows] = parseCsv(text);
   if (!header) {
     return {};
@@ -80,5 +93,34 @@ export function csvToDocuments(text: string, nameKey: string, valueKey: string):
       console.warn(`[demo] Fila ${i + 2} del CSV (${name}): "${valueKey}" no es un JSON válido; se ignora.`);
     }
   });
+  return documents;
+}
+
+/** Filas property del CSV del servidor. */
+const SERVER_PROPERTY_ROW =
+  /^property;([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);<descProp>([\s\S]*?)<\/descProp>;<valueProp>([\s\S]*?)<\/valueProp>;?[ \t]*\r?$/gm;
+
+/** Lee el CSV del servidor (formato 1 de la cabecera de este fichero). */
+export function serverCsvToDocuments(text: string): Record<string, unknown> {
+  const documents: Record<string, unknown> = {};
+  for (const match of text.replace(/^\uFEFF/, '').matchAll(SERVER_PROPERTY_ROW)) {
+    const [, module, section, type, name, , value] = match;
+    const file = name.trim();
+    if (!file) {
+      continue;
+    }
+    if (file in documents) {
+      console.warn(`[demo] ${file} aparece más de una vez en el CSV (${module}/${section}); se queda el último.`);
+    }
+    if (type.trim().toUpperCase() !== 'JSON') {
+      documents[file] = value;
+      continue;
+    }
+    try {
+      documents[file] = JSON.parse(value);
+    } catch {
+      console.warn(`[demo] ${file} (${module}/${section}): <valueProp> no es un JSON válido; se ignora.`);
+    }
+  }
   return documents;
 }

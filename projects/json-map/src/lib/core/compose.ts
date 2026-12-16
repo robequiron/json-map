@@ -23,6 +23,7 @@ export function composeNode(node: JmNode): unknown {
   }
   const result = clone(node.content);
   const merges: { segments: (string | number)[]; value: unknown }[] = [];
+  const multiGroups = new Set<unknown>();
   for (const child of node.children) {
     if (child.status !== 'loaded' || !child.reference) {
       continue;
@@ -30,6 +31,13 @@ export function composeNode(node: JmNode): unknown {
     if (child.reference.merge) {
       // Las herencias se aplican al final, cuando el resto del objeto ya está compuesto.
       merges.push({ segments: child.reference.segments, value: composeNode(child) });
+    } else if (child.reference.multiple) {
+      // Un valor que apunta a varios ficheros: se sustituye por { fichero: contenido, ... }.
+      const current = getAt(result, child.reference.segments);
+      const group = isObject(current) && multiGroups.has(current) ? current : {};
+      multiGroups.add(group);
+      group[child.file] = composeNode(child);
+      setAt(result, child.reference.segments, group);
     } else {
       setAt(result, child.reference.segments, composeNode(child));
     }

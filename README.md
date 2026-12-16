@@ -286,24 +286,54 @@ En la demo, el botón **Todos (#)** usa `assets/documents.json` (una respuesta d
 
 `documents.json` se genera a partir de `assets/config` con `projects/demo/scripts/build-documents.mjs`, que se ejecuta solo antes de cada `npm start` o a mano con `npm run demo:documents` si añades o cambias un JSON con la demo arrancada. Los ficheros que no son JSON válidos (por ejemplo, uno vacío) se dejan fuera con un aviso.
 
-### Importar la configuración desde CSV (provisional)
+### Importar la configuración desde CSV
 
-En la demo, **Archivo → Importar CSV…** lee un CSV del ordenador (no sale del navegador) y muestra todos sus ficheros con la raíz `#`, igual que **Todos los JSON (#)**. El código está en `projects/demo/src/app/csv-import.ts`.
+En la demo, **Archivo → Importar CSV…** lee un CSV del ordenador (no sale del navegador) y muestra todos sus ficheros con la raíz `#`, igual que **Todos los JSON (#)**. El código está en `projects/demo/src/app/csv-import.ts` y acepta dos formatos.
 
-Supuestos mientras no tengamos la estructura real del CSV del servidor:
+#### 1. CSV del servidor
 
-- La primera fila es la cabecera. El separador es `,` o `;` (se detecta en la cabecera).
-- Comillas dobles como en RFC 4180: un campo entre comillas puede tener separadores y saltos de línea, y `""` es una comilla.
-- Una fila por fichero: la columna `prop` es el nombre y la columna `value` el JSON escapado (las mismas claves configurables que `nameKey`/`valueKey`).
-- Las filas sin nombre o con un JSON que no se puede leer se ignoran con un aviso en la consola.
+Se reconoce por la cabecera `TYPE_PROPERTY`. Va separado por `;` y tiene bloques `module`, `section` y `property`, cada uno con su propia cabecera `TYPE_...`. Solo se leen las filas `property`:
+
+```csv
+TYPE_MODULE;MODULE_CODE;MODULE_NAME;MANAGE_WORKLIST
+module;OHHDA;OHHDA;false
+TYPE_SECTION;MODULE_CODE;SECTION_CODE;SECTION_NAME
+section;OHHDA;GENERAL;GENERAL
+TYPE_PROPERTY;MODULE_CODE;SECTION_CODE;TYPE_PROP;COD_PROP;DESC_PROP;VALUE_PROP;COD_SCHEMA
+property;OHHDA;GENERAL;JSON;ohhda.widgets.config.json;<descProp>Json que define los widgets</descProp>;<valueProp>{"wcHeader": {"ohconfProp": "ohhda.widget.timeline.config.json"}, "wcList": [["prop:ohhda.process.widget.json"]]}</valueProp>;
+property;OHHDA;GENERAL;JSON;ohhda.widget.timeline.config.json;<descProp>Timeline</descProp>;<valueProp>{"elementsPerPage": 5}</valueProp>;
+```
+
+- `COD_PROP` es el nombre del fichero.
+- El JSON va **sin escapar** entre `<valueProp>` y `</valueProp>`. Se lee por esas etiquetas y no por el separador, porque el JSON puede llevar `;` dentro.
+- Si `TYPE_PROP` es `JSON`, el valor se parsea. Con otro tipo, se queda como texto.
+- `DESC_PROP` (`<descProp>`), `MODULE_CODE` y `SECTION_CODE` no se usan para el mapa. Si un `COD_PROP` se repite, se queda el último, con un aviso.
+- Un `<valueProp>` que no es JSON válido se ignora con un aviso en la consola.
+
+Mapa del ejemplo: nodos `#` (virtual), `ohhda.widgets.config.json`, `ohhda.widget.timeline.config.json` y `ohhda.process.widget.json` (en error, porque no está en el CSV). Aristas `ohhda.widgets.config.json → ohhda.widget.timeline.config.json` (campo `ohconf`, regla `prop-key`, cardinalidad 1) y `→ ohhda.process.widget.json` (campo `wcList`, regla `prop-value`, cardinalidad 1).
+
+No se enlazan, aunque parezcan referencias:
+
+- `"config": "ohhda.widget.ext.procedure.config.json"`: es un error de configuración, no una referencia.
+- `"filtersOhconfProp_": "..."`, porque termina en `_` (desactivada a propósito).
+
+`"ohconfi18n": "ohhda.i18n"` es un caso especial: apunta a un fichero por idioma. Lo enlaza la regla `i18n` de `rules.json`, con `files`:
+
+```json
+{ "id": "i18n", "keyPattern": "^(ohconfi18n)$", "valuePattern": "^(.+)$", "files": ["$1.es.json", "$1.en.json"] }
+```
+
+Mapa: aristas `ohhda.widgets.config.json → ohhda.i18n.es.json` y `→ ohhda.i18n.en.json`, campo `ohconfi18n`, cardinalidad N. Con `composeNode`, `ohconfi18n` queda como `{ "ohhda.i18n.es.json": {…}, "ohhda.i18n.en.json": {…} }`. Para otro idioma, añade su plantilla a `files`.
+
+#### 2. CSV genérico
+
+Una fila por fichero, con cabecera. El separador es `,` o `;` (se detecta en la cabecera), con comillas dobles como en RFC 4180 (`""` es una comilla). La columna `prop` es el nombre y `value` el JSON escapado (las mismas claves configurables que `nameKey`/`valueKey`).
 
 ```csv
 prop,value
 widget.summary.json,"{""ohConfigprop"": ""widget.config.json""}"
 widget.config.json,"{""columns"": []}"
 ```
-
-Mapa resultante: nodos `#` (virtual), `widget.summary.json`, `widget.config.json`; arista `widget.summary.json → widget.config.json` por `ohConfigprop`, cardinalidad 1.
 
 ### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)
 
@@ -464,6 +494,7 @@ Cada regla es un objeto con expresiones regulares escritas como texto, así que 
 | `valuePattern` | Patrón del valor. Si tiene un grupo `( )`, ese grupo es el nombre del fichero |
 | `ignoreCase` | `true` para no distinguir mayúsculas |
 | `merge` | `true` para referencias de herencia, como `$$extends`. Al componer con `composeNode`, la propiedad desaparece y el contenido del fichero se mezcla en el objeto que la contenía (ver más abajo) |
+| `files` | Para un valor que apunta a **varios** ficheros: plantillas de nombre, con `$1` = lo capturado por `valuePattern` y `$0` = el valor entero. Ej.: `["$1.es.json", "$1.en.json"]`. Al componer, la propiedad pasa a ser `{ fichero: contenido, … }` |
 
 Las reglas se prueban en orden y gana la primera que se cumple.
 

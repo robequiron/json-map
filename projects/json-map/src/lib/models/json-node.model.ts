@@ -25,6 +25,8 @@ export interface JmReference {
   ruleId: string;
   /** True si la regla es de herencia (`merge`): al componer, el contenido se mezcla en el objeto padre. */
   merge?: boolean;
+  /** true si la referencia es uno de varios ficheros del mismo valor (regla con `files`). */
+  multiple?: boolean;
 }
 
 /** Nodo del árbol: un fichero JSON y los ficheros a los que apunta. */
