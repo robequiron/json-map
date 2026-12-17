@@ -49,8 +49,11 @@ En la demo:
   - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
+  - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Importar CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
-- **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc.
+  - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
+- **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
+- **Ir al padre:** en el panel, junto a **Ruta en el padre**, el icono ↗ abre el fichero padre en el panel, lo selecciona y centra en el mapa (`focusNode(id)` de la librería) y marca en el visor la línea que nombra al hijo.
 - **Acciones:** al pasar el ratón por un nodo salen los botones, definidos en `projects/demo/src/assets/node-actions.json`; la última pulsada se ve arriba del panel derecho.
 - **Clic en un nodo:** a la derecha aparece lo que emite `nodeSelect`, con el `content` en [@robequiron/json-viewer](https://www.npmjs.com/package/@robequiron/json-viewer) (buscador, plegado y copiar). La demo usa ese visor, pero la librería json-map no depende de él.
 
@@ -160,7 +163,7 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `searchScope` | `'all' \| 'name' \| 'content'` | Dónde busca: todo, solo el nombre del fichero o solo el contenido. Por defecto `all` |
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
 | Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
-| Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
+| Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, o al cambiar `layout.initialExpandDepth` en `config` (p. ej. Ver → Desplegar N niveles), centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
@@ -199,6 +202,12 @@ centrar(): void {
 ```
 
 En la demo también está en **Ver → Centrar nodo principal**.
+
+Para llevar al usuario a un item concreto, `focusNode(id)` lo selecciona y lo centra (sin emitir `nodeSelect`). Si está en una rama plegada, solo lo marca como seleccionado:
+
+```ts
+this.map?.focusNode(padre.id);
+```
 
 ### Navegación: ver desde un item
 
@@ -388,6 +397,20 @@ prop,value
 widget.summary.json,"{""ohConfigprop"": ""widget.config.json""}"
 widget.config.json,"{""columns"": []}"
 ```
+
+### Referencias rotas (`findBrokenReferences`)
+
+`findBrokenReferences(árbol, nombresConocidos?)` devuelve los ficheros en estado `error` que algún JSON nombra, agrupados por fichero, con todos los sitios que los usan. Si le pasas los nombres de los ficheros que sí existen, cada uno lleva el más parecido (`closest`) y cuánto se parece (`similarity`, de 0 a 1, por distancia de Levenshtein). Van ordenados de más a menos parecido.
+
+```ts
+import { findBrokenReferences } from '@robequiron/json-map';
+
+const rotas = findBrokenReferences(tree, Object.keys(documentos));
+// [{ file: 'a.encounter.json', usedBy: [{ file: 'raiz.json', property: 'ohconfProp', path: 'wcList[0][1].ohconfProp' }],
+//    closest: 'a.encouter.json', similarity: 0.94 }]
+```
+
+Con `{ "ohconfProp": "a.encounter.json" }` en `raiz.json` y solo `a.encouter.json` disponible, el mapa queda: nodos `raiz.json` y `a.encounter.json` (en error); arista `raiz.json → a.encounter.json`, campo `ohconfProp`, cardinalidad 1. El parecido es una pista, no una relación: la librería no enlaza `a.encouter.json` por su cuenta.
 
 ### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)
 

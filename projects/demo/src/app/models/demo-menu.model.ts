@@ -15,9 +15,12 @@ export interface DemoMenu {
 export interface DemoMenuItem {
   /** Texto de la opción. No hace falta en un separador. */
   label?: string;
-  /** `separator` para una línea divisoria; `radio` para opciones de las que solo hay una elegida. */
-  type?: 'normal' | 'separator' | 'radio';
-  /** En opciones `radio`: true si es la elegida. */
+  /**
+   * `separator` para una línea divisoria; `radio` para opciones de las que solo hay una elegida;
+   * `checkbox` para una opción que se marca o desmarca.
+   */
+  type?: 'normal' | 'separator' | 'radio' | 'checkbox';
+  /** En opciones `radio` y `checkbox`: true si está marcada. */
   checked?: boolean;
   /** True si la opción tiene un aviso (p. ej. rules.json con errores). */
   alert?: boolean;

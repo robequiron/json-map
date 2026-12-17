@@ -17,7 +17,7 @@
           <hr *ngIf="item.type === 'separator'; else option" />
           <ng-template #option>
             <button type="button" [class.menubar__item--alert]="item.alert" (click)="runMenuItem(item)">
-              <span class="menubar__check">{{ item.type === 'radio' && item.checked ? '●' : '' }}</span>
+              <span class="menubar__check">{{ item.checked ? (item.type === 'checkbox' ? '✓' : '●') : '' }}</span>
               {{ item.label }}
             </button>
           </ng-template>
@@ -123,7 +123,16 @@
           <dt>Propiedad</dt>
           <dd>{{ ref.property }}<span *ngIf="ref.rawProperty !== ref.property"> ({{ ref.rawProperty }})</span></dd>
           <dt>Ruta en el padre</dt>
-          <dd>{{ ref.path }}</dd>
+          <dd>
+            {{ ref.path }}
+            <button
+              type="button"
+              class="icon-link"
+              title="Ir al fichero padre y marcar esta línea"
+              aria-label="Ir al fichero padre"
+              (click)="goToParentRef(node)"
+            ><i class="pi pi-external-link" aria-hidden="true"></i></button>
+          </dd>
           <dt>Regla</dt>
           <dd>{{ ref.ruleId }}</dd>
         </ng-container>
@@ -146,9 +155,17 @@
   <div class="overlay__panel" (click)="$event.stopPropagation()">
     <header class="overlay__header">
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
+      <button
+        type="button"
+        class="link"
+        *ngIf="expanded === 'content' && selected?.status === 'loaded'"
+        (click)="startEdit()"
+      >Editar</button>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
       <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
+      <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
+      <span class="hint" *ngIf="expanded === 'broken'">ficheros que algún JSON nombra y no se han podido cargar</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
       <strong *ngIf="expanded === 'rules'">Reglas</strong>
       <ng-container *ngIf="expanded === 'rules'">
@@ -177,6 +194,38 @@
         [editable]="true"
         (valueEdit)="onContentEdit($event)"
       ></jv-json-viewer>
+      <div class="broken" *ngIf="expanded === 'broken'">
+        <p class="hint" *ngIf="brokenRefs.length === 0">No hay referencias rotas: todos los ficheros nombrados se han cargado.</p>
+        <p class="hint" *ngIf="brokenRefs.length > 0">
+          <ng-container *ngIf="source === 'folder'; else noNames">
+            "Más parecido" es el fichero existente con el nombre más cercano: un parecido alto suele ser una errata,
+            pero conviene confirmarlo.
+          </ng-container>
+          <ng-template #noNames>Para ver el nombre más parecido, carga una carpeta o un CSV.</ng-template>
+        </p>
+        <table *ngIf="brokenRefs.length > 0">
+          <thead>
+            <tr>
+              <th>Fichero que falta</th>
+              <th *ngIf="source === 'folder'">Más parecido</th>
+              <th *ngIf="source === 'folder'">Parecido</th>
+              <th>Lo usan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let ref of brokenRefs">
+              <td><code>{{ ref.file }}</code></td>
+              <td *ngIf="source === 'folder'"><code>{{ ref.closest }}</code></td>
+              <td *ngIf="source === 'folder'" class="num" [class.high]="(ref.similarity ?? 0) >= 0.9">{{ percent(ref.similarity) }}</td>
+              <td>
+                <div *ngFor="let use of ref.usedBy">
+                  <code>{{ use.file }}</code> <span class="hint">· {{ use.property }}</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div class="about" *ngIf="expanded === 'about'">
         <h2>json-map <small>demo {{ demoVersion }}</small></h2>
         <p>Mapa de ficheros JSON de configuración que se referencian entre sí.</p>

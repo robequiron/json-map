@@ -160,6 +160,10 @@ export class JsonMapComponent implements OnChanges {
     } else if (this.data && this.resolved.layout.initialExpandDepth !== previousDepth) {
       // Ha cambiado initialExpandDepth en config: se vuelve a plegar según el nuevo valor.
       this.collapsed = initialCollapsed(this.data, this.resolved.layout.initialExpandDepth);
+      // Al plegar o desplegar todo cambia el tamaño del mapa y la raíz puede quedar fuera de la vista.
+      if (this.centerOnLoad) {
+        setTimeout(() => this.centerRoot());
+      }
     }
     this.relayout();
   }
@@ -169,6 +173,20 @@ export class JsonMapComponent implements OnChanges {
     this.scale = 1;
     this.translateX = 0;
     this.translateY = 0;
+  }
+
+  /**
+   * Selecciona un item por su id y lo centra en pantalla, sin cambiar el zoom, como si se hubiera hecho
+   * clic en él (pero sin emitir `nodeSelect`). Si no está a la vista (rama plegada o fuera de la vista
+   * actual), solo lo marca como seleccionado.
+   */
+  focusNode(id: string): void {
+    this.selectedId = id;
+    const item = this.layout?.nodes.find((n) => n.node.id === id);
+    if (item) {
+      this.centerOn(item.x + item.width / 2, item.y + item.height / 2);
+    }
+    this.cdr.markForCheck();
   }
 
   /**

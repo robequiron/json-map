@@ -3,6 +3,7 @@ import { DemoDesktopBridge } from './models/desktop-bridge.model';
 import { csvToDocuments } from './csv-import';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
+  JmBrokenReference,
   JmMapConfig,
   JmNode,
   JmNodeAction,
@@ -14,6 +15,7 @@ import {
   buildMapReport,
   compileRules,
   composeNode,
+  findBrokenReferences,
   reportToHtml,
 } from '@robequiron/json-map';
 import { JsonViewerComponent } from '@robequiron/json-viewer';
@@ -94,6 +96,12 @@ export class AppComponent implements OnInit {
   expandDepth: number | null = null;
   mapConfig: JmMapConfig = {};
   tree: JmNode | null = null;
+  /** Árbol tal como llegó, con los aislados. `tree` es lo que se dibuja (sin ellos si están ocultos). */
+  fullTree: JmNode | null = null;
+  /** Ver → Mostrar ficheros aislados. Con false, la vista "#" no dibuja los aislados (el PDF sí los incluye). */
+  showIsolated = true;
+  /** Herramientas → Referencias rotas: ficheros que alguien nombra y no se han podido cargar. */
+  brokenRefs: JmBrokenReference[] = [];
   selected: JmNode | null = null;
   loading = false;
   error: string | null = null;
@@ -105,7 +113,7 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'broken' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
   readonly demoVersion = '0.2.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
@@ -154,9 +162,7 @@ export class AppComponent implements OnInit {
         break;
       case 'edit':
         this.selected = node;
-        this.expanded = 'edit';
-        // Espera a que se pinte el visor del diálogo y lo pone en modo edición.
-        setTimeout(() => this.editViewer?.edit());
+        this.startEdit();
         break;
       case 'copy':
         navigator.clipboard?.writeText(node.file).catch(() => undefined);
@@ -473,6 +479,13 @@ export class AppComponent implements OnInit {
           { label: 'Centrar nodo principal', click: () => this.map?.centerRoot() },
           { label: 'Restablecer vista', click: () => this.resetView() },
           { type: 'separator' },
+          {
+            label: `Mostrar ficheros aislados${this.isolatedCount ? ` (${this.isolatedCount})` : ''}`,
+            type: 'checkbox',
+            checked: this.showIsolated,
+            click: () => this.toggleIsolated(),
+          },
+          { type: 'separator' },
           ...[null, 1, 2].map(
             (depth): DemoMenuItem => ({
               label: depth === null ? 'Desplegar todo al cargar' : `Desplegar ${depth} nivel${depth > 1 ? 'es' : ''} al cargar`,
@@ -498,6 +511,11 @@ export class AppComponent implements OnInit {
         submenu: [
           // Input [config] es para la demo web (showcase de la librería); en la app de escritorio no hace falta.
           ...(this.desktop ? [] : [{ label: 'Input [config]', click: () => this.openTool('config') }]),
+          {
+            label: `Referencias rotas (${this.brokenRefs.length})`,
+            alert: this.brokenRefs.length > 0,
+            click: () => (this.expanded = 'broken'),
+          },
           { label: this.rulesError ? 'Reglas (con error)' : 'Reglas', alert: !!this.rulesError, click: () => this.openTool('rules') },
         ],
       },
@@ -536,7 +554,8 @@ export class AppComponent implements OnInit {
     if (!this.tree) {
       return;
     }
-    const html = reportToHtml(buildMapReport(this.tree), {
+    // El informe usa el árbol completo: los aislados se marcan en él aunque estén ocultos en el mapa.
+    const html = reportToHtml(buildMapReport(this.fullTree ?? this.tree), {
       title: `Mapa de ${this.tree.file === '#' ? 'todos los JSON (#)' : this.tree.file}`,
       svg: this.map?.toSvg(),
     });
@@ -608,6 +627,24 @@ export class AppComponent implements OnInit {
     this.expanded = null;
   }
 
+  /**
+   * Enlace "Ruta en el padre" del panel: abre el fichero padre en el panel, lo selecciona y centra en el
+   * mapa, y marca en el visor la línea que nombra al hijo (su valor en esa ruta).
+   */
+  goToParentRef(child: JmNode): void {
+    const parent = this.tree ? findParent(this.tree, child) : null;
+    if (!parent || !child.reference) {
+      return;
+    }
+    const raw = valueAt(parent.content, child.reference.segments);
+    this.selected = parent;
+    if (this.expanded === 'content' && parent.status !== 'loaded') {
+      this.expanded = null;
+    }
+    this.map?.focusNode(parent.id);
+    setTimeout(() => this.contentViewer?.search(typeof raw === 'string' ? raw : child.file));
+  }
+
   /** El buscador del mapa ha cambiado: se repite la búsqueda en el visor del item abierto. */
   onMapSearch(text: string): void {
     this.mapSearch = text;
@@ -676,12 +713,83 @@ export class AppComponent implements OnInit {
   }
 
   private setTree(tree: JmNode): void {
-    this.tree = tree;
+    this.fullTree = tree;
+    // Con una carpeta o un CSV se conocen todos los nombres, así que se busca el más parecido a cada uno.
+    this.brokenRefs = findBrokenReferences(tree, this.source === 'folder' ? this.folderFiles : []);
+    this.applyIsolatedFilter();
     this.loading = false;
+  }
+
+  /**
+   * Abre el item seleccionado en el visor de edición (acción "edit" o botón Editar de la vista de lectura).
+   * Solo los ficheros cargados se pueden editar; los cambios se quedan en memoria.
+   */
+  startEdit(): void {
+    if (this.selected?.status !== 'loaded') {
+      return;
+    }
+    this.expanded = 'edit';
+    // Espera a que se pinte el visor del diálogo y lo pone en modo edición.
+    setTimeout(() => this.editViewer?.edit());
+  }
+
+  /** Porcentaje entero para la tabla de referencias rotas. */
+  percent(value: number | undefined): string {
+    return value === undefined ? '' : `${Math.round(value * 100)} %`;
+  }
+
+  /** Marca o desmarca Ver → Mostrar ficheros aislados y vuelve a dibujar el mapa. */
+  toggleIsolated(): void {
+    this.showIsolated = !this.showIsolated;
+    this.applyIsolatedFilter();
+  }
+
+  /** Cuántos aislados cuelgan de "#" en el árbol cargado (0 si no es la vista "#"). */
+  get isolatedCount(): number {
+    return this.fullTree?.virtual ? this.fullTree.children.filter((c) => c.isolated).length : 0;
+  }
+
+  /**
+   * Solo actúa en la vista "#": sin los aislados, los quita de los hijos de la raíz. Se crea un objeto
+   * nuevo para que el mapa detecte el cambio; el árbol completo se guarda en `fullTree`.
+   */
+  private applyIsolatedFilter(): void {
+    const full = this.fullTree;
+    if (!full || this.showIsolated || !full.virtual || this.isolatedCount === 0) {
+      this.tree = full;
+      return;
+    }
+    this.tree = { ...full, children: full.children.filter((c) => !c.isolated) };
   }
 
   private setError(e: unknown): void {
     this.loading = false;
     this.error = e instanceof Error ? e.message : String(e);
   }
+}
+
+/** Busca el item del que cuelga `child` (null si es la raíz). */
+function findParent(node: JmNode, child: JmNode): JmNode | null {
+  for (const c of node.children) {
+    if (c === child || c.id === child.id) {
+      return node;
+    }
+    const found = findParent(c, child);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** Valor de un JSON en una ruta de claves e índices (undefined si no existe). */
+function valueAt(json: unknown, segments: (string | number)[]): unknown {
+  let current = json;
+  for (const s of segments) {
+    if (current === null || typeof current !== 'object') {
+      return undefined;
+    }
+    current = (current as Record<string | number, unknown>)[s];
+  }
+  return current;
 }

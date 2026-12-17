@@ -289,3 +289,60 @@ pre {
     }
   }
 }
+
+// Herramientas → Referencias rotas.
+.broken {
+  padding: 16px 20px;
+  overflow: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th,
+  td {
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: #f8fafc;
+  }
+
+  code {
+    word-break: break-all;
+  }
+
+  .num {
+    white-space: nowrap;
+  }
+
+  .high {
+    font-weight: 600;
+    color: #b45309;
+  }
+}
+
+// Icono "ir al padre" junto a Ruta en el padre.
+.icon-link {
+  margin-left: 4px;
+  padding: 0 2px;
+  color: #2563eb;
+  cursor: pointer;
+  background: none;
+  border: 0;
+
+  &:hover {
+    color: #1d4ed8;
+  }
+
+  .pi {
+    font-size: 11px;
+  }
+}
