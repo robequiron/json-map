@@ -13,7 +13,7 @@ export function findBrokenReferences(root: JmNode, knownFiles: string[] = []): J
     if (node.status === 'error' && node.reference && parent) {
       const entry = byFile.get(node.file) ?? { file: node.file, error: node.error, usedBy: [] };
       const use = { file: parent.file, property: node.reference.rawProperty, path: node.reference.path };
-      if (!entry.usedBy.some((u) => u.file === use.file && u.path === use.path)) {
+      if (!entry.usedBy.some((existingUse) => existingUse.file === use.file && existingUse.path === use.path)) {
         entry.usedBy.push(use);
       }
       byFile.set(node.file, entry);
@@ -22,7 +22,7 @@ export function findBrokenReferences(root: JmNode, knownFiles: string[] = []): J
   };
   walk(root, null);
 
-  const known = knownFiles.filter((f) => !byFile.has(f));
+  const known = knownFiles.filter((knownFile) => !byFile.has(knownFile));
   const result = [...byFile.values()].map((entry) => {
     let best: { name: string; score: number } | null = null;
     for (const name of known) {
@@ -33,27 +33,36 @@ export function findBrokenReferences(root: JmNode, knownFiles: string[] = []): J
     }
     return best ? { ...entry, closest: best.name, similarity: best.score } : entry;
   });
-  return result.sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0) || a.file.localeCompare(b.file));
+  return result.sort(
+    (first, second) =>
+      (second.similarity ?? 0) - (first.similarity ?? 0) || first.file.localeCompare(second.file),
+  );
 }
 
 /** Parecido entre dos textos, de 0 a 1: 1 menos la distancia de Levenshtein dividida por el más largo. */
-export function similarity(a: string, b: string): number {
-  if (a === b) {
+export function similarity(text: string, otherText: string): number {
+  if (text === otherText) {
     return 1;
   }
-  const longest = Math.max(a.length, b.length);
-  return longest === 0 ? 1 : 1 - levenshtein(a, b) / longest;
+  const longest = Math.max(text.length, otherText.length);
+  return longest === 0 ? 1 : 1 - levenshtein(text, otherText) / longest;
 }
 
-/** Número mínimo de letras que hay que añadir, quitar o cambiar para pasar de `a` a `b`. */
-function levenshtein(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+/** Número mínimo de letras que hay que añadir, quitar o cambiar para pasar de `source` a `target`. */
+function levenshtein(source: string, target: string): number {
+  // previousRow[column]: distancia entre las primeras letras de source ya vistas y las `column` primeras de target.
+  let previousRow = Array.from({ length: target.length + 1 }, (_value, column) => column);
+  for (let row = 1; row <= source.length; row++) {
+    const currentRow = [row];
+    for (let column = 1; column <= target.length; column++) {
+      const substitutionCost = source[row - 1] === target[column - 1] ? 0 : 1;
+      currentRow[column] = Math.min(
+        previousRow[column] + 1, // quitar una letra
+        currentRow[column - 1] + 1, // añadir una letra
+        previousRow[column - 1] + substitutionCost, // cambiar una letra (o nada si coinciden)
+      );
     }
-    previous = current;
+    previousRow = currentRow;
   }
-  return previous[b.length];
+  return previousRow[target.length];
 }

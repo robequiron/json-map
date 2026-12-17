@@ -746,7 +746,7 @@ export class AppComponent implements OnInit {
 
   /** Cuántos aislados cuelgan de "#" en el árbol cargado (0 si no es la vista "#"). */
   get isolatedCount(): number {
-    return this.fullTree?.virtual ? this.fullTree.children.filter((c) => c.isolated).length : 0;
+    return this.fullTree?.virtual ? this.fullTree.children.filter((child) => child.isolated).length : 0;
   }
 
   /**
@@ -759,7 +759,7 @@ export class AppComponent implements OnInit {
       this.tree = full;
       return;
     }
-    this.tree = { ...full, children: full.children.filter((c) => !c.isolated) };
+    this.tree = { ...full, children: full.children.filter((child) => !child.isolated) };
   }
 
   private setError(e: unknown): void {
@@ -770,11 +770,11 @@ export class AppComponent implements OnInit {
 
 /** Busca el item del que cuelga `child` (null si es la raíz). */
 function findParent(node: JmNode, child: JmNode): JmNode | null {
-  for (const c of node.children) {
-    if (c === child || c.id === child.id) {
+  for (const candidate of node.children) {
+    if (candidate === child || candidate.id === child.id) {
       return node;
     }
-    const found = findParent(c, child);
+    const found = findParent(candidate, child);
     if (found) {
       return found;
     }
@@ -785,11 +785,11 @@ function findParent(node: JmNode, child: JmNode): JmNode | null {
 /** Valor de un JSON en una ruta de claves e índices (undefined si no existe). */
 function valueAt(json: unknown, segments: (string | number)[]): unknown {
   let current = json;
-  for (const s of segments) {
+  for (const segment of segments) {
     if (current === null || typeof current !== 'object') {
       return undefined;
     }
-    current = (current as Record<string | number, unknown>)[s];
+    current = (current as Record<string | number, unknown>)[segment];
   }
   return current;
 }
