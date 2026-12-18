@@ -163,7 +163,7 @@
       >Editar</button>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
-      <strong *ngIf="expanded === 'about'">Acerca de JSONmap</strong>
+      <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
       <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
       <span class="hint" *ngIf="expanded === 'broken'">ficheros que algún JSON nombra y no se han podido cargar</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
@@ -227,7 +227,7 @@
         </table>
       </div>
       <div class="about" *ngIf="expanded === 'about'">
-        <h2>JSONmap <small>demo {{ demoVersion }}</small></h2>
+        <h2>json-map <small>demo {{ demoVersion }}</small></h2>
         <p>Mapa de ficheros JSON de configuración que se referencian entre sí.</p>
         <p>
           Librería <code>@robequiron/json-map</code> para Angular 15 · Licencia MIT ·

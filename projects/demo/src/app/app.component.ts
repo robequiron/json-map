@@ -527,7 +527,7 @@ export class AppComponent implements OnInit {
             click: () => window.open('https://github.com/robequiron/json-map#readme', '_blank'),
           },
           { type: 'separator' },
-          { label: 'Acerca de JSONmap', click: () => (this.expanded = 'about') },
+          { label: 'Acerca de json-map', click: () => (this.expanded = 'about') },
         ],
       },
     ];

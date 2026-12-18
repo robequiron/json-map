@@ -47,7 +47,7 @@
   },
   "build": {
     "appId": "com.robequiron.jsonmap",
-    "productName": "JSONmap",
+    "productName": "JSON Map",
     "directories": {
       "output": "release"
     },
