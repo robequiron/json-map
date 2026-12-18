@@ -115,7 +115,7 @@ export class AppComponent implements OnInit {
   /** Visor que se muestra a pantalla completa, o null. */
   expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'broken' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
-  readonly demoVersion = '0.2.0';
+  readonly demoVersion = '0.3.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
 

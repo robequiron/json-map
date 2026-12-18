@@ -80,7 +80,7 @@ Cómo está montado (`electron/main.js`):
 
 ```bash
 npm install            # la primera vez, o cuando cambien las dependencias
-npm run electron:dist  # → release/JSON Map-0.2.0-arm64.dmg en un Mac con Apple Silicon
+npm run electron:dist  # → release/JSON Map-0.3.0-arm64.dmg en un Mac con Apple Silicon
 ```
 
 - Se genera para la arquitectura del Mac donde se ejecuta (Apple Silicon → `arm64`, Intel → `x64`). Para los dos a la vez: `npx electron-builder --mac dmg --arm64 --x64` después de `ng build demo`.
@@ -92,8 +92,8 @@ npm run electron:dist  # → release/JSON Map-0.2.0-arm64.dmg en un Mac con Appl
 
 ```bash
 npm run electron:dist:win
-# → release/JSON Map-Setup-0.2.0.exe     instalador (deja elegir la carpeta de instalación)
-# → release/JSON Map-Portable-0.2.0.exe  portable: un solo .exe que se ejecuta sin instalar
+# → release/JSON Map-Setup-0.3.0.exe     instalador (deja elegir la carpeta de instalación)
+# → release/JSON Map-Portable-0.3.0.exe  portable: un solo .exe que se ejecuta sin instalar
 ```
 
 - Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. `signAndEditExecutable: false` evita que haga falta Wine en el Mac; a cambio, el `.exe` no lleva firma ni los datos de versión de Windows editados.
