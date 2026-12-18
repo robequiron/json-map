@@ -46,7 +46,7 @@ En la demo:
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
   - **Archivo:** Abrir carpeta de JSON…, Importar CSV…, Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Importar CSV), vuelve a `#`, no a un fichero suelto.
-  - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
+  - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de JSONmap (nombre, versión, licencia y repositorio).
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
   - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Importar CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
@@ -73,14 +73,14 @@ Cómo está montado (`electron/main.js`):
 - La ventana usa `contextIsolation`, `sandbox` y sin `nodeIntegration`: la página no tiene acceso a Node.
 - Menú nativo mínimo (el de la app en Mac, Edición, Ver y Ventana) para que funcionen Copiar/Pegar, Recargar y las herramientas de desarrollo. Los menús Archivo / Ver / Herramientas siguen siendo los de la barra de la demo; como están definidos como datos (`get menus()`), el siguiente paso es pasarlos al menú nativo.
 - Los enlaces `http(s)` externos se abren en el navegador del sistema.
-- **Reglas guardadas.** En la app de escritorio, las reglas que editas en **Herramientas → Reglas** (Editar y Ctrl/⌘ + Enter) se guardan al aplicarlas y se usan al volver a abrir la app. El `rules.json` original va dentro de la app y no se toca: las editadas se guardan aparte, en la carpeta de datos de la app (en Mac, `~/Library/Application Support/JSON Map/rules.json`). **Restaurar original** (solo en el visor de reglas) borra las guardadas y vuelve a las de `assets/rules.json`. Si las guardadas no son válidas, se avisa en la consola y se usan las originales. En el navegador los cambios siguen durando solo mientras la página está abierta.
+- **Reglas guardadas.** En la app de escritorio, las reglas que editas en **Herramientas → Reglas** (Editar y Ctrl/⌘ + Enter) se guardan al aplicarlas y se usan al volver a abrir la app. El `rules.json` original va dentro de la app y no se toca: las editadas se guardan aparte, en la carpeta de datos de la app (en Mac, `~/Library/Application Support/JSONmap/rules.json`). **Restaurar original** (solo en el visor de reglas) borra las guardadas y vuelve a las de `assets/rules.json`. Si las guardadas no son válidas, se avisa en la consola y se usan las originales. En el navegador los cambios siguen durando solo mientras la página está abierta.
 - `electron/preload.js` es el puente entre la página y Electron: solo expone `window.jsonMapDesktop` con `loadRules`, `saveRules` y `resetRules`.
 
 ### Generar el `.dmg`
 
 ```bash
 npm install            # la primera vez, o cuando cambien las dependencias
-npm run electron:dist  # → release/JSON Map-0.3.0-arm64.dmg en un Mac con Apple Silicon
+npm run electron:dist  # → release/JSONmap-0.3.0-arm64.dmg en un Mac con Apple Silicon
 ```
 
 - Se genera para la arquitectura del Mac donde se ejecuta (Apple Silicon → `arm64`, Intel → `x64`). Para los dos a la vez: `npx electron-builder --mac dmg --arm64 --x64` después de `ng build demo`.
@@ -92,14 +92,14 @@ npm run electron:dist  # → release/JSON Map-0.3.0-arm64.dmg en un Mac con Appl
 
 ```bash
 npm run electron:dist:win
-# → release/JSON Map-Setup-0.3.0.exe     instalador (deja elegir la carpeta de instalación)
-# → release/JSON Map-Portable-0.3.0.exe  portable: un solo .exe que se ejecuta sin instalar
+# → release/JSONmap-Setup-0.3.0.exe     instalador (deja elegir la carpeta de instalación)
+# → release/JSONmap-Portable-0.3.0.exe  portable: un solo .exe que se ejecuta sin instalar
 ```
 
 - Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. `signAndEditExecutable: false` evita que haga falta Wine en el Mac; a cambio, el `.exe` no lleva firma ni los datos de versión de Windows editados.
 - Es para Windows de 64 bits (`--x64`), que es lo habitual. Para equipos ARM, `npx electron-builder --win --arm64` después de `ng build demo`.
 - Como no va firmado, Windows SmartScreen avisa la primera vez ("Windows protegió su PC"): **Más información** → **Ejecutar de todas formas**. Para distribuirlo sin aviso hace falta un certificado de firma de código.
-- Las reglas editadas se guardan en `%APPDATA%\JSON Map\rules.json`.
+- Las reglas editadas se guardan en `%APPDATA%\JSONmap\rules.json`.
 
 ## Uso rápido
 

@@ -34,7 +34,7 @@ function serveDist() {
 /**
  * Reglas editadas por el usuario. El rules.json original va dentro de la app (solo lectura), así que las
  * editadas se guardan aparte, en la carpeta de datos de la app (en Mac, ~/Library/Application Support/
- * JSON Map/rules.json). "Restaurar original" borra ese fichero y se vuelve a usar el original.
+ * JSONmap/rules.json). "Restaurar original" borra ese fichero y se vuelve a usar el original.
  */
 function rulesFile() {
   return path.join(app.getPath('userData'), 'rules.json');
@@ -78,7 +78,7 @@ function createWindow() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    title: 'JSON Map',
+    title: 'JSONmap',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
