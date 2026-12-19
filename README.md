@@ -53,6 +53,7 @@ En la demo:
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
   - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
+- **Repeticiones:** en el panel, cuántas veces aparece el fichero seleccionado en el mapa completo como hijo de otro (1 vez, 4 veces…, o ninguna si es una raíz). Se cuenta sobre el árbol entero, aunque estés en "Ver desde aquí" o con los aislados ocultos.
 - **Ir al padre:** en el panel, junto a **Ruta en el padre**, el icono ↗ abre el fichero padre en el panel, lo selecciona y centra en el mapa (`focusNode(id)` de la librería) y marca en el visor la línea que nombra al hijo.
 - **Acciones:** al pasar el ratón por un nodo salen los botones, definidos en `projects/demo/src/assets/node-actions.json`; la última pulsada se ve arriba del panel derecho.
 - **Clic en un nodo:** a la derecha aparece lo que emite `nodeSelect`, con el `content` en [@robequiron/json-viewer](https://www.npmjs.com/package/@robequiron/json-viewer) (buscador, plegado y copiar). La demo usa ese visor, pero la librería json-map no depende de él.
@@ -191,7 +192,7 @@ Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()`
 
 ### Centrar el nodo principal
 
-Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior derecha (icono de casa) la centra en pantalla, sin cambiar el zoom. Además, por defecto el mapa se centra solo al cargar un árbol nuevo (`[centerOnLoad]="false"` para no hacerlo). Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
+Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior izquierda (icono de casa) la centra en pantalla, sin cambiar el zoom. Además, por defecto el mapa se centra solo al cargar un árbol nuevo (`[centerOnLoad]="false"` para no hacerlo). Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
 
 ```ts
 @ViewChild(JsonMapComponent) map?: JsonMapComponent;
@@ -219,6 +220,8 @@ Al pasar el ratón por un item, debajo aparecen hasta dos botones:
 Cada cambio emite `rootChange`. Desde código: `setRoot(nodo)` y `resetRoot()`. Si cambia `data`, se vuelve a la raíz del árbol. El buscador busca solo en la rama que se está viendo.
 
 ### Buscador
+
+Arriba a la derecha del mapa solo se ve una **lupa**, para no tapar la raíz, que se dibuja a la izquierda. Al pulsarla se abre la caja de búsqueda con el cursor dentro; la ✕ o Esc borran la búsqueda y la vuelven a dejar en la lupa. Con una búsqueda activa, la caja se queda abierta.
 
 En la esquina superior izquierda hay una caja de búsqueda que busca, sin distinguir mayúsculas:
 

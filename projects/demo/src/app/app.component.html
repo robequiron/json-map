@@ -119,6 +119,14 @@
         <dd>{{ node.status }}</dd>
         <dt>Nivel</dt>
         <dd>{{ node.depth }}</dd>
+        <dt>Repeticiones</dt>
+        <dd>
+          <ng-container [ngSwitch]="usageByFile.get(node.file) ?? 0">
+            <span *ngSwitchCase="0">ninguna: no lo usa ningún otro fichero</span>
+            <span *ngSwitchCase="1">1 vez</span>
+            <span *ngSwitchDefault>{{ usageByFile.get(node.file) }} veces</span>
+          </ng-container>
+        </dd>
         <ng-container *ngIf="node.reference as ref">
           <dt>Propiedad</dt>
           <dd>{{ ref.property }}<span *ngIf="ref.rawProperty !== ref.property"> ({{ ref.rawProperty }})</span></dd>

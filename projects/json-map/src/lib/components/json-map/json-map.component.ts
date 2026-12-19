@@ -9,6 +9,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 import { resolveMapConfig, themeToCssVars } from '../../core/map-config';
 import { computeLayout, initialCollapsed } from '../../core/tree-layout';
@@ -110,6 +111,10 @@ export class JsonMapComponent implements OnChanges {
   translateY = 0;
   /** Texto buscado. */
   searchText = '';
+  /** Caja de búsqueda abierta. Cerrada, solo se ve el icono de la lupa. */
+  searchOpen = false;
+  /** Campo de texto del buscador, para darle el foco al abrirlo. */
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
   /** Ids de los items cuyo nombre de fichero contiene el texto buscado, en orden del árbol. */
   matches: string[] = [];
   /** Posición del resultado actual dentro de `matches`. */
@@ -278,6 +283,20 @@ export class JsonMapComponent implements OnChanges {
 
   clearSearch(): void {
     this.search('');
+  }
+
+  /** Lupa: abre la caja de búsqueda y pone el cursor en ella. */
+  openSearch(): void {
+    this.searchOpen = true;
+    this.cdr.markForCheck();
+    setTimeout(() => this.searchInput?.nativeElement.focus());
+  }
+
+  /** X o Esc: borra la búsqueda y vuelve a dejar solo la lupa. */
+  closeSearch(): void {
+    this.clearSearch();
+    this.searchOpen = false;
+    this.cdr.markForCheck();
   }
 
   isMatch(item: JmLayoutNode): boolean {

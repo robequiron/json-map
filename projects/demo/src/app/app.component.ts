@@ -102,6 +102,11 @@ export class AppComponent implements OnInit {
   showIsolated = true;
   /** Herramientas → Referencias rotas: ficheros que alguien nombra y no se han podido cargar. */
   brokenRefs: JmBrokenReference[] = [];
+  /**
+   * Cuántas veces aparece cada fichero en el árbol completo, como hijo de otro (panel derecho →
+   * Repeticiones). Se calcula una vez al cargar el árbol.
+   */
+  usageByFile = new Map<string, number>();
   selected: JmNode | null = null;
   loading = false;
   error: string | null = null;
@@ -715,6 +720,7 @@ export class AppComponent implements OnInit {
   private setTree(tree: JmNode): void {
     this.fullTree = tree;
     // Con una carpeta o un CSV se conocen todos los nombres, así que se busca el más parecido a cada uno.
+    this.usageByFile = countUsages(tree);
     this.brokenRefs = findBrokenReferences(tree, this.source === 'folder' ? this.folderFiles : []);
     this.applyIsolatedFilter();
     this.loading = false;
@@ -792,4 +798,17 @@ function valueAt(json: unknown, segments: (string | number)[]): unknown {
     current = (current as Record<string | number, unknown>)[segment];
   }
   return current;
+}
+
+/** Cuenta, para cada fichero, cuántas veces cuelga de otro en el árbol (la raíz no cuenta). */
+function countUsages(root: JmNode): Map<string, number> {
+  const usageByFile = new Map<string, number>();
+  const walk = (node: JmNode): void => {
+    for (const child of node.children) {
+      usageByFile.set(child.file, (usageByFile.get(child.file) ?? 0) + 1);
+      walk(child);
+    }
+  };
+  walk(root);
+  return usageByFile;
 }

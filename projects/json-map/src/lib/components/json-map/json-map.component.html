@@ -1,5 +1,17 @@
-<div class="jm-search" *ngIf="searchable">
+<button
+  type="button"
+  class="jm-search-toggle"
+  *ngIf="searchable && !searchOpen && !searchText"
+  title="Buscar fichero, propiedad o valor"
+  aria-label="Buscar"
+  (click)="openSearch()"
+>
+  <i class="pi pi-search" aria-hidden="true"></i>
+</button>
+<div class="jm-search" *ngIf="searchable && (searchOpen || searchText)">
+  <i class="pi pi-search jm-search__icon" aria-hidden="true"></i>
   <input
+    #searchInput
     class="jm-search__input"
     type="search"
     [placeholder]="searchPlaceholder"
@@ -7,7 +19,7 @@
     (input)="search($any($event.target).value)"
     (keydown.enter)="goToMatch(1)"
     (keydown.shift.enter)="goToMatch(-1)"
-    (keydown.escape)="clearSearch()"
+    (keydown.escape)="closeSearch()"
   />
   <select
     class="jm-search__scope"
@@ -24,6 +36,7 @@
     <button type="button" class="jm-search__btn" title="Anterior (Mayús + Enter)" [disabled]="!matches.length" (click)="goToMatch(-1)">‹</button>
     <button type="button" class="jm-search__btn" title="Siguiente (Enter)" [disabled]="!matches.length" (click)="goToMatch(1)">›</button>
   </ng-container>
+  <button type="button" class="jm-search__btn" title="Cerrar el buscador (Esc)" aria-label="Cerrar el buscador" (click)="closeSearch()">✕</button>
 </div>
 
 <svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" (wheel)="onWheel($event)" (mousedown)="onPanStart($event)">
