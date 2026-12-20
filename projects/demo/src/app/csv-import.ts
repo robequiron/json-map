@@ -194,7 +194,7 @@ function appendPropertyRows(text: string, newFiles: DemoNewCsvFile[], documents:
   return base + rows.join(lineBreak) + lineBreak;
 }
 
-/** Módulo y sección más usados en las filas property del CSV del servidor (OHHDA / GENERAL si no hay). */
+/** Módulo y sección más usados en las filas property del CSV del servidor (APP / GENERAL si no hay). */
 export function serverCsvDefaults(text: string): DemoCsvDefaults {
   const countByPair = new Map<string, number>();
   for (const match of text.matchAll(SERVER_PROPERTY_ROW)) {
@@ -202,7 +202,7 @@ export function serverCsvDefaults(text: string): DemoCsvDefaults {
     countByPair.set(pair, (countByPair.get(pair) ?? 0) + 1);
   }
   const [mostUsed] = [...countByPair.entries()].sort((first, second) => second[1] - first[1]);
-  const [module, section] = (mostUsed?.[0] ?? 'OHHDA;GENERAL').split(';');
+  const [module, section] = (mostUsed?.[0] ?? 'APP;GENERAL').split(';');
   return { module, section, detected: !!mostUsed };
 }
 

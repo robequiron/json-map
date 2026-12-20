@@ -132,7 +132,7 @@ export class AppComponent implements OnInit {
   /** Ficheros que se quitarán del CSV al guardar (los trae otro fichero y nadie más los usa). */
   csvDeletedFiles: string[] = [];
   /** Datos del formulario Nuevo fichero. */
-  newFileForm: DemoNewCsvFile = { name: '', description: '', module: 'OHHDA', section: 'GENERAL' };
+  newFileForm: DemoNewCsvFile = { name: '', description: '', module: 'APP', section: 'GENERAL' };
   /** Error del formulario Nuevo fichero (nombre vacío, repetido…), o null. */
   newFileError: string | null = null;
   /** El módulo del formulario Nuevo fichero sale del CSV abierto y no se puede cambiar. */

@@ -1,10 +1,10 @@
 /** Fichero JSON creado en la app (Herramientas → Nuevo fichero…) que aún no está en el CSV. */
 export interface DemoNewCsvFile {
-  /** Nombre del fichero (COD_PROP). Ej.: `ohhda.widget.nuevo.config.json`. */
+  /** Nombre del fichero (COD_PROP). Ej.: `app.widget.nuevo.config.json`. */
   name: string;
   /** Descripción (DESC_PROP, entre <descProp> y </descProp>). */
   description: string;
-  /** Módulo (MODULE_CODE). Ej.: `OHHDA`. */
+  /** Módulo (MODULE_CODE). Ej.: `APP`. */
   module: string;
   /** Sección (SECTION_CODE). Ej.: `GENERAL`. */
   section: string;

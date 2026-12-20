@@ -367,13 +367,13 @@ En la demo, **Archivo → Abrir CSV…** lee un CSV del ordenador (no sale del n
 - **Solo cambia lo editado.** Los ficheros quitados pierden su fila y los nuevos se añaden al final. En el CSV del servidor se sustituye únicamente lo que hay entre `<valueProp>` y `</valueProp>` de los ficheros editados; las filas `module` y `section`, las descripciones, el orden y el resto de filas quedan igual, carácter a carácter. El JSON editado se escribe en una sola línea y sin espacios (`JSON.stringify`), así que esa fila cambia también en el formato aunque solo hayas tocado un valor. Guardar sin cambios deja el fichero idéntico.
 - Con el CSV genérico (`prop`,`value`) el fichero se vuelve a escribir entero.
 
-**Crear ficheros nuevos en el CSV.** Con un CSV abierto, **Herramientas → Nuevo fichero…** pide el nombre (COD_PROP), la descripción y el módulo y la sección (se proponen los más usados en el CSV, p. ej. `OHHDA` / `GENERAL`). El fichero empieza vacío (`{}`), se abre para editarlo y sale en `#` como aislado hasta que otro lo nombre. Al guardar se añade al final del CSV como una fila más, con la misma estructura que las del servidor, para que el servidor la pueda importar:
+**Crear ficheros nuevos en el CSV.** Con un CSV abierto, **Herramientas → Nuevo fichero…** pide el nombre (COD_PROP), la descripción y el módulo y la sección (se proponen los más usados en el CSV, p. ej. `APP` / `GENERAL`). El fichero empieza vacío (`{}`), se abre para editarlo y sale en `#` como aislado hasta que otro lo nombre. Al guardar se añade al final del CSV como una fila más, con la misma estructura que las del servidor, para que el servidor la pueda importar:
 
 ```csv
-property;OHHDA;GENERAL;JSON;ohhda.widget.nuevo.config.json;<descProp>Json que define el widget nuevo</descProp>;<valueProp>{"elementsPerPage":5}</valueProp>;
+property;APP;GENERAL;JSON;app.widget.nuevo.config.json;<descProp>Json que define el widget nuevo</descProp>;<valueProp>{"elementsPerPage":5}</valueProp>;
 ```
 
-El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `ohhda.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:ohhda.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
+El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `app.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:app.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
 
 **Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero, o en una herencia (`$$extends`), no hace nada y lo dice en el panel. Se puede deshacer.
 
@@ -419,12 +419,12 @@ Se reconoce por la cabecera `TYPE_PROPERTY`. Va separado por `;` y tiene bloques
 
 ```csv
 TYPE_MODULE;MODULE_CODE;MODULE_NAME;MANAGE_WORKLIST
-module;OHHDA;OHHDA;false
+module;APP;APP;false
 TYPE_SECTION;MODULE_CODE;SECTION_CODE;SECTION_NAME
-section;OHHDA;GENERAL;GENERAL
+section;APP;GENERAL;GENERAL
 TYPE_PROPERTY;MODULE_CODE;SECTION_CODE;TYPE_PROP;COD_PROP;DESC_PROP;VALUE_PROP;COD_SCHEMA
-property;OHHDA;GENERAL;JSON;ohhda.widgets.config.json;<descProp>Json que define los widgets</descProp>;<valueProp>{"wcHeader": {"ohconfProp": "ohhda.widget.timeline.config.json"}, "wcList": [["prop:ohhda.process.widget.json"]]}</valueProp>;
-property;OHHDA;GENERAL;JSON;ohhda.widget.timeline.config.json;<descProp>Timeline</descProp>;<valueProp>{"elementsPerPage": 5}</valueProp>;
+property;APP;GENERAL;JSON;app.widgets.config.json;<descProp>Json que define los widgets</descProp>;<valueProp>{"wcHeader": {"ohconfProp": "app.widget.resumen.config.json"}, "wcList": [["prop:app.lista.widget.json"]]}</valueProp>;
+property;APP;GENERAL;JSON;app.widget.resumen.config.json;<descProp>Resumen</descProp>;<valueProp>{"elementsPerPage": 5}</valueProp>;
 ```
 
 - `COD_PROP` es el nombre del fichero.
@@ -433,20 +433,20 @@ property;OHHDA;GENERAL;JSON;ohhda.widget.timeline.config.json;<descProp>Timeline
 - `DESC_PROP` (`<descProp>`), `MODULE_CODE` y `SECTION_CODE` no se usan para el mapa. Si un `COD_PROP` se repite, se queda el último, con un aviso.
 - Un `<valueProp>` que no es JSON válido se ignora con un aviso en la consola.
 
-Mapa del ejemplo: nodos `#` (virtual), `ohhda.widgets.config.json`, `ohhda.widget.timeline.config.json` y `ohhda.process.widget.json` (en error, porque no está en el CSV). Aristas `ohhda.widgets.config.json → ohhda.widget.timeline.config.json` (campo `ohconf`, regla `prop-key`, cardinalidad 1) y `→ ohhda.process.widget.json` (campo `wcList`, regla `prop-value`, cardinalidad 1).
+Mapa del ejemplo: nodos `#` (virtual), `app.widgets.config.json`, `app.widget.resumen.config.json` y `app.lista.widget.json` (en error, porque no está en el CSV). Aristas `app.widgets.config.json → app.widget.resumen.config.json` (campo `ohconf`, regla `prop-key`, cardinalidad 1) y `→ app.lista.widget.json` (campo `wcList`, regla `prop-value`, cardinalidad 1).
 
 No se enlazan, aunque parezcan referencias:
 
-- `"config": "ohhda.widget.ext.procedure.config.json"`: es un error de configuración, no una referencia.
+- `"config": "app.widget.ext.detalle.config.json"`: es un error de configuración, no una referencia.
 - `"filtersOhconfProp_": "..."`, porque termina en `_` (desactivada a propósito).
 
-`"ohconfi18n": "ohhda.i18n"` es un caso especial: apunta a un fichero por idioma. Lo enlaza la regla `i18n` de `rules.json`, con `files`:
+`"ohconfi18n": "app.i18n"` es un caso especial: apunta a un fichero por idioma. Lo enlaza la regla `i18n` de `rules.json`, con `files`:
 
 ```json
 { "id": "i18n", "keyPattern": "^(ohconfi18n)$", "valuePattern": "^(.+)$", "files": ["$1.es.json", "$1.en.json"] }
 ```
 
-Mapa: aristas `ohhda.widgets.config.json → ohhda.i18n.es.json` y `→ ohhda.i18n.en.json`, campo `ohconfi18n`, cardinalidad N. Con `composeNode`, `ohconfi18n` queda como `{ "ohhda.i18n.es.json": {…}, "ohhda.i18n.en.json": {…} }`. Para otro idioma, añade su plantilla a `files`.
+Mapa: aristas `app.widgets.config.json → app.i18n.es.json` y `→ app.i18n.en.json`, campo `ohconfi18n`, cardinalidad N. Con `composeNode`, `ohconfi18n` queda como `{ "app.i18n.es.json": {…}, "app.i18n.en.json": {…} }`. Para otro idioma, añade su plantilla a `files`.
 
 #### 2. CSV genérico
 
@@ -479,20 +479,20 @@ Con `{ "ohconfProp": "a.encounter.json" }` en `raiz.json` y solo `a.encouter.jso
 ```ts
 import { buildParentsTree } from '@robequiron/json-map';
 
-this.tree = buildParentsTree(this.fullTree, 'ohhda.sermas.widget.stratification.episode.actions.config.json');
+this.tree = buildParentsTree(this.fullTree, 'app.widget.pedido.acciones.config.json');
 ```
 
-Con el CSV del servidor da:
+Con un CSV de ejemplo da:
 
 ```text
-ohhda.sermas.widget.stratification.episode.actions.config.json
-  ohhda.sermas.widget.ext.stratification.episode.config.json   ← actionsOhconfProp
-    ohhda.sermas.widget.stratification.risk.config.json        ← ohconfProp
-      ohhda.sermas.widgets.config.json                         ← ohconfProp
-    ohhda.sermas.widget.stratification.episode.config.json     ← ohconfProp
-      ohhda.sermas.widgets.config.json                         ← ohconfProp
-  ohhda.sermas.widget.stratification.episode.config.json       ← actionsOhconfProp
-    ohhda.sermas.widgets.config.json                           ← ohconfProp
+app.widget.pedido.acciones.config.json
+  app.widget.ext.pedido.config.json        ← actionsOhconfProp
+    app.widget.cliente.config.json         ← ohconfProp
+      app.widgets.config.json              ← ohconfProp
+    app.widget.pedido.config.json          ← ohconfProp
+      app.widgets.config.json              ← ohconfProp
+  app.widget.pedido.config.json            ← actionsOhconfProp
+    app.widgets.config.json                ← ohconfProp
 ```
 
 ### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)

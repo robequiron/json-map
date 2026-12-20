@@ -31,8 +31,8 @@ export interface JmReferenceRule {
   /**
    * Para un valor que apunta a VARIOS ficheros. Cada texto es una plantilla del nombre de un fichero:
    * `$1` es el fichero capturado por `valuePattern` (o el valor entero) y `$0` el valor completo.
-   * Ej.: `["$1.es.json", "$1.en.json"]` sobre `"ohconfi18n": "ohhda.i18n"` enlaza
-   * `ohhda.i18n.es.json` y `ohhda.i18n.en.json`.
+   * Ej.: `["$1.es.json", "$1.en.json"]` sobre `"ohconfi18n": "app.i18n"` enlaza
+   * `app.i18n.es.json` y `app.i18n.en.json`.
    * Al componer, la propiedad pasa a ser un objeto `{ fichero: contenido }` con uno por fichero.
    */
   files?: string[];

@@ -28,6 +28,6 @@ export const DEMO_RULES: JmReferenceRule[] = [
   // Ejemplo de una regla para un nombre concreto que no termina en "prop":
   // "actionFile": "widget.resource.action.json"
   { id: 'action-file', keyPattern: '^(action)File$', valuePattern: '^(.+\\.json)$' },
-  // "ohconfi18n": "ohhda.i18n" → ohhda.i18n.es.json y ohhda.i18n.en.json
+  // "ohconfi18n": "app.i18n" → app.i18n.es.json y app.i18n.en.json
   { id: 'i18n', keyPattern: '^(ohconfi18n)$', valuePattern: '^(.+)$', files: ['$1.es.json', '$1.en.json'] },
 ];
