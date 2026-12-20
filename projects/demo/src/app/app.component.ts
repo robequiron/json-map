@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { DemoDesktopBridge } from './models/desktop-bridge.model';
 import { csvToDocuments, serverCsvDefaults, updateCsvText } from './csv-import';
-import { DemoExtractTarget, DemoFileUsage, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
+import { DemoExtractTarget, DemoFileUsage, DemoJsonDocDirty, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmBrokenReference,
@@ -58,6 +58,7 @@ export class AppComponent implements OnInit {
   @ViewChild('contentViewer') contentViewer?: JsonViewerComponent;
   /** Selector de carpeta oculto que abre Archivo → Abrir carpeta de JSON…. */
   @ViewChild('folderInput') folderInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('jsonInput') jsonInput?: ElementRef<HTMLInputElement>;
   /** Selector de fichero oculto que abre Archivo → Importar CSV…. */
   @ViewChild('csvInput') csvInput?: ElementRef<HTMLInputElement>;
 
@@ -113,6 +114,13 @@ export class AppComponent implements OnInit {
   usageByFile = new Map<string, DemoFileUsage>();
   /** Texto del CSV abierto tal como está en disco (o como se guardó por última vez). null sin CSV. */
   csvText: string | null = null;
+  /**
+   * Archivo → Abrir JSON…: un solo JSON con sus bloques internos (propiedades de primer nivel que se
+   * llaman como el fichero al que apunta una referencia). Nombre del fichero, o null si no hay ninguno.
+   */
+  jsonDocName: string | null = null;
+  /** Ruta del JSON en el ordenador (solo en la app de escritorio). Con ella, Guardar sobrescribe sin preguntar. */
+  jsonDocPath: string | null = null;
   /** Nombre del CSV abierto, para mostrarlo y como nombre al guardar. */
   csvName = '';
   /** Ruta del CSV en el ordenador (solo en la app de escritorio). Con ella, Guardar sobrescribe sin preguntar. */
@@ -171,6 +179,10 @@ export class AppComponent implements OnInit {
   composed: unknown = null;
 
   private folderContents: Record<string, unknown> = {};
+  /** Texto del JSON abierto tal como está en disco (o como se guardó), para saber si hay cambios. */
+  private jsonDocSavedText = '';
+  /** Último cálculo de jsonDocDirty, para no convertir el JSON a texto en cada repintado. */
+  private jsonDocDirtyCache: DemoJsonDocDirty = { content: undefined, savedText: '', dirty: false };
   /** Fichero que hay que volver a seleccionar y centrar cuando llegue el árbol nuevo (tras editarlo). */
   private refocusFile: string | null = null;
   /** Árbol de la vista normal, guardado mientras se ve la vista inversa, para volver a él. */
@@ -388,6 +400,70 @@ export class AppComponent implements OnInit {
   }
 
   /**
+   * Archivo → Abrir JSON…: un solo JSON con sus bloques internos. En la app de escritorio, con el diálogo
+   * del sistema (Guardar sobrescribe el mismo fichero); en el navegador, con el selector de ficheros.
+   */
+  openJson(): void {
+    if (!this.confirmDiscardCsvChanges()) {
+      return;
+    }
+    if (!this.desktop) {
+      this.jsonInput?.nativeElement.click();
+      return;
+    }
+    this.desktop.openJson().then(
+      (opened) => opened && this.loadJsonText(opened.text, opened.name, opened.path),
+      (error: unknown) => this.setError(error),
+    );
+  }
+
+  /** Selector de ficheros del navegador para Abrir JSON…. */
+  async onJsonSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.loadJsonText(await file.text(), file.name, null);
+    }
+  }
+
+  /** Archivo → Guardar JSON (Ctrl/⌘ + S): sobrescribe el JSON abierto (o lo descarga en el navegador). */
+  saveJson(): void {
+    if (this.jsonDocName === null) {
+      return;
+    }
+    const text = this.jsonDocText();
+    if (this.desktop && this.jsonDocPath) {
+      this.desktop.saveCsv(this.jsonDocPath, text).then(
+        (saved) => this.afterJsonSaved(text, saved.name, saved.path),
+        (error: unknown) => this.setError(error),
+      );
+    } else if (this.desktop) {
+      this.saveJsonAs();
+    } else {
+      downloadText(text, this.jsonDocName);
+      this.afterJsonSaved(text, this.jsonDocName, null);
+    }
+  }
+
+  /** Archivo → Guardar JSON como…: pregunta dónde guardarlo (o lo descarga en el navegador). */
+  saveJsonAs(): void {
+    if (this.jsonDocName === null) {
+      return;
+    }
+    const text = this.jsonDocText();
+    if (!this.desktop) {
+      downloadText(text, this.jsonDocName);
+      this.afterJsonSaved(text, this.jsonDocName, null);
+      return;
+    }
+    this.desktop.saveJsonAs(this.jsonDocName, text).then(
+      (saved) => saved && this.afterJsonSaved(text, saved.name, saved.path),
+      (error: unknown) => this.setError(error),
+    );
+  }
+
+  /**
    * Herramientas → Nuevo fichero…: abre el formulario con el módulo y la sección más usados en el CSV.
    */
   openNewFile(): void {
@@ -404,6 +480,10 @@ export class AppComponent implements OnInit {
    * visor de edición. Se escribe en el CSV, como una fila property más, al guardar.
    */
   createNewFile(): void {
+    if (this.jsonDocName !== null) {
+      this.createInternalBlock(this.jsonDocName);
+      return;
+    }
     const newFile: DemoNewCsvFile = {
       name: this.newFileForm.name.trim(),
       description: this.newFileForm.description.trim(),
@@ -450,9 +530,22 @@ export class AppComponent implements OnInit {
     this.startEdit();
   }
 
-  /** Número de ficheros editados sin guardar en el CSV. */
+  /** El JSON abierto (Abrir JSON…) tiene cambios sin guardar. */
+  get jsonDocDirty(): boolean {
+    if (this.jsonDocName === null) {
+      return false;
+    }
+    // Se compara con el texto guardado solo cuando cambia el contenido (los menús lo preguntan a menudo).
+    const content = this.folderContents[this.jsonDocName];
+    if (content !== this.jsonDocDirtyCache.content || this.jsonDocSavedText !== this.jsonDocDirtyCache.savedText) {
+      this.jsonDocDirtyCache = { content, savedText: this.jsonDocSavedText, dirty: JSON.stringify(content, null, 2) !== this.jsonDocSavedText };
+    }
+    return this.jsonDocDirtyCache.dirty;
+  }
+
+  /** Número de ficheros editados sin guardar en el CSV (o 1 si el JSON abierto tiene cambios). */
   get csvChangeCount(): number {
-    return Object.keys(this.csvChanges).length + this.csvDeletedFiles.length;
+    return Object.keys(this.csvChanges).length + this.csvDeletedFiles.length + (this.jsonDocDirty ? 1 : 0);
   }
 
   /**
@@ -501,6 +594,9 @@ export class AppComponent implements OnInit {
     if (this.csvText !== null) {
       event.preventDefault();
       this.saveCsv();
+    } else if (this.jsonDocName !== null) {
+      event.preventDefault();
+      this.saveJson();
     }
   }
 
@@ -664,7 +760,18 @@ export class AppComponent implements OnInit {
         label: 'Archivo',
         submenu: [
           { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
+          { label: 'Abrir JSON…', click: () => this.openJson() },
           { label: 'Abrir CSV…', click: () => this.openCsv() },
+          ...(this.jsonDocName === null
+            ? []
+            : [
+                {
+                  label: this.jsonDocDirty ? 'Guardar JSON (con cambios)' : 'Guardar JSON',
+                  alert: this.jsonDocDirty,
+                  click: () => this.saveJson(),
+                },
+                { label: 'Guardar JSON como…', click: () => this.saveJsonAs() },
+              ]),
           ...(this.csvText === null
             ? []
             : [
@@ -734,6 +841,7 @@ export class AppComponent implements OnInit {
           // Input [config] es para la demo web (showcase de la librería); en la app de escritorio no hace falta.
           ...(this.desktop ? [] : [{ label: 'Input [config]', click: () => this.openTool('config') }]),
           ...(this.csvText === null ? [] : [{ label: 'Nuevo fichero…', click: () => this.openNewFile() }]),
+          ...(this.jsonDocName === null ? [] : [{ label: 'Nuevo bloque interno…', click: () => this.openNewFile() }]),
           {
             label: `Referencias rotas (${this.brokenRefs.length})`,
             alert: this.brokenRefs.length > 0,
@@ -844,7 +952,7 @@ export class AppComponent implements OnInit {
       return;
     }
     this.pushUndo(`Editar ${this.selected.file}`);
-    this.applyContentChange(this.selected.file, value);
+    this.writeContent(this.selected.file, !!this.selected.internal, value);
     this.expanded = null;
   }
 
@@ -903,7 +1011,13 @@ export class AppComponent implements OnInit {
     const keyPart = (event.key ?? event.path.split(/[.[\]]/).filter(Boolean).pop() ?? 'bloque').replace(/[^\w.-]/g, '');
     const defaults = serverCsvDefaults(this.csvText ?? '');
     this.newFileModuleDetected = defaults.detected;
-    this.extractTarget = { file: this.selected.file, pointer: event.pointer, key: event.key, value: event.value };
+    this.extractTarget = {
+      file: this.selected.file,
+      pointer: event.pointer,
+      key: event.key,
+      value: event.value,
+      internal: !!this.selected.internal,
+    };
     this.newFileForm = {
       name: `${parentBase}.${keyPart}.json`,
       description: `Bloque ${event.path} de ${this.selected.file}`,
@@ -914,8 +1028,14 @@ export class AppComponent implements OnInit {
     this.expanded = 'newFile';
   }
 
-  /** La acción de sacar a fichero nuevo solo sale con un CSV abierto y en ficheros cargados (no bloques internos). */
+  /**
+   * Las acciones de sacar y traer salen con un CSV abierto, en ficheros cargados (no bloques internos), y
+   * con un JSON abierto (Abrir JSON…), en el propio JSON y en sus bloques internos.
+   */
   canExtract(node: JmNode): boolean {
+    if (this.jsonDocName !== null) {
+      return node.status === 'loaded' && !node.virtual && (!!node.internal || node.file === this.jsonDocName);
+    }
     return this.csvText !== null && node.status === 'loaded' && !node.internal && !node.virtual && node.file in this.folderContents;
   }
 
@@ -939,6 +1059,10 @@ export class AppComponent implements OnInit {
     }
     if (child.reference.merge) {
       this.lastAction = `${event.path}: es una herencia ($$extends); no se puede traer aquí`;
+      return;
+    }
+    if (this.jsonDocName !== null) {
+      this.inlineInternalBlock(this.jsonDocName, parent, child, event);
       return;
     }
     if (child.internal || !(child.file in this.folderContents)) {
@@ -1011,6 +1135,156 @@ export class AppComponent implements OnInit {
     this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
   }
 
+  /**
+   * Guarda el contenido de un item. Un bloque interno del JSON abierto no es un fichero: se escribe en
+   * su propiedad de primer nivel del JSON, y es el JSON el que cambia.
+   */
+  private writeContent(file: string, internal: boolean, value: unknown): void {
+    if (this.jsonDocName === null || !internal) {
+      this.applyContentChange(file, value);
+      return;
+    }
+    const container = this.jsonDocContainer();
+    container[file] = value;
+    this.applyContentChange(this.jsonDocName, container);
+    this.refocusFile = file;
+  }
+
+  /** Copia del JSON abierto como objeto, para cambiar sus bloques de primer nivel. */
+  private jsonDocContainer(): Record<string, unknown> {
+    const content = this.jsonDocName === null ? null : this.folderContents[this.jsonDocName];
+    return content && typeof content === 'object' && !Array.isArray(content)
+      ? structuredClone(content as Record<string, unknown>)
+      : {};
+  }
+
+  /**
+   * Formulario Nuevo bloque interno (con un JSON abierto): crea la propiedad de primer nivel `nombre` en el
+   * JSON. Sacando un bloque, lleva su contenido y en su sitio queda `"prop:nombre"`, como con el CSV.
+   */
+  private createInternalBlock(docName: string): void {
+    const blockName = this.newFileForm.name.trim();
+    const container = this.jsonDocContainer();
+    this.newFileError = !blockName
+      ? 'Escribe el nombre del bloque.'
+      : /\s/.test(blockName)
+        ? 'El nombre no puede tener espacios.'
+        : blockName === docName || blockName in container
+          ? `Ya existe ${blockName} en ${docName}.`
+          : null;
+    if (this.newFileError) {
+      return;
+    }
+    const extractTarget = this.extractTarget;
+    this.extractTarget = null;
+    this.expanded = null;
+    this.pushUndo(extractTarget ? `Sacar bloque a ${blockName}` : `Nuevo bloque ${blockName}`);
+    container[blockName] = extractTarget ? structuredClone(extractTarget.value) : {};
+    if (!extractTarget) {
+      this.applyContentChange(docName, container);
+      this.lastAction = `${docName} → bloque interno ${blockName} creado (sin guardar: Ctrl/⌘ + S)`;
+      return;
+    }
+    // El bloque se sustituye por la referencia en su padre: el propio JSON o uno de sus bloques internos.
+    const reference = `prop:${blockName}`;
+    if (extractTarget.internal) {
+      container[extractTarget.file] = setAtPointer(container[extractTarget.file], extractTarget.pointer, reference);
+      this.applyContentChange(docName, container);
+    } else {
+      this.applyContentChange(docName, setAtPointer(container, extractTarget.pointer, reference));
+    }
+    this.refocusFile = extractTarget.file;
+    this.lastAction = `${extractTarget.file} → bloque sacado a ${blockName}, interno de ${docName} (sin guardar: Ctrl/⌘ + S)`;
+  }
+
+  /**
+   * "Traer aquí el contenido" con un JSON abierto: la línea `"x": "prop:bloque"` pasa a tener el contenido
+   * del bloque interno. Si después nadie más lo nombra, el bloque se quita del JSON.
+   */
+  private inlineInternalBlock(docName: string, parent: JmNode, child: JmNode, event: JvLineActionEvent): void {
+    if (!child.internal) {
+      this.lastAction = `${child.file}: no es un bloque interno de ${docName}, no se puede traer`;
+      return;
+    }
+    const container = this.jsonDocContainer();
+    const blockContent = structuredClone(container[child.file]);
+    if (parent.internal) {
+      container[parent.file] = setAtPointer(container[parent.file], event.pointer, blockContent);
+    } else {
+      Object.assign(container, setAtPointer(container, event.pointer, blockContent));
+    }
+    // Se cuentan las referencias que quedan al bloque en todo el JSON, quitando el propio bloque.
+    const { [child.file]: _block, ...withoutBlock } = container;
+    const otherUses = this.countReferencesTo(child.file, { [docName]: withoutBlock });
+    this.confirmationService.confirm({
+      header: 'Traer aquí el contenido',
+      icon: 'pi pi-file-import',
+      message:
+        `En <b>${escapeHtml(parent.file)}</b>, <code>${escapeHtml(event.path)}</code> dejará de apuntar al bloque interno ` +
+        `<b>${escapeHtml(child.file)}</b> y tendrá su contenido.<br><br>` +
+        (otherUses === 0
+          ? `Nadie más usa <b>${escapeHtml(child.file)}</b>, así que <b>se quitará de ${escapeHtml(docName)}</b>.`
+          : `<b>${escapeHtml(child.file)}</b> se queda en ${escapeHtml(docName)}: lo usa${otherUses === 1 ? ' 1 sitio' : `n ${otherUses} sitios`} más.`) +
+        '<br><br>Se puede deshacer con Editar → Deshacer.',
+      acceptLabel: 'Traer',
+      rejectLabel: 'Cancelar',
+      defaultFocus: 'reject',
+      accept: () => {
+        this.pushUndo(`Traer ${child.file} a ${parent.file}`);
+        this.applyContentChange(docName, otherUses === 0 ? withoutBlock : container);
+        this.refocusFile = parent.file;
+        this.lastAction =
+          otherUses === 0
+            ? `${child.file} traído a ${parent.file} y quitado de ${docName} (nadie más lo usaba). Sin guardar: Ctrl/⌘ + S`
+            : `${child.file} traído a ${parent.file}; se queda en ${docName} porque lo usan ${otherUses} sitio(s) más. Sin guardar: Ctrl/⌘ + S`;
+      },
+    });
+  }
+
+  /** Carga un JSON suelto: es la única "carpeta" y su raíz; sus bloques internos salen colgando de él. */
+  private loadJsonText(text: string, name: string, path: string | null): void {
+    let content: unknown;
+    try {
+      content = JSON.parse(text);
+    } catch (error: unknown) {
+      this.setError(new Error(`${name} no es un JSON válido: ${(error as Error).message}`));
+      return;
+    }
+    this.clearCsv();
+    this.jsonDocName = name;
+    this.jsonDocPath = path;
+    this.jsonDocSavedText = JSON.stringify(content, null, 2);
+    this.folderContents = { [name]: content };
+    this.folderFiles = [name];
+    this.folderOptions = [{ label: name, value: name }];
+    this.rootFile = name;
+    this.source = 'folder';
+    this.loadFromFolder();
+  }
+
+  /** El JSON abierto como texto, con 2 espacios de sangría. */
+  private jsonDocText(): string {
+    return this.jsonDocName === null ? '' : `${JSON.stringify(this.folderContents[this.jsonDocName], null, 2)}\n`;
+  }
+
+  private afterJsonSaved(text: string, name: string, path: string | null): void {
+    const content = this.jsonDocName === null ? undefined : this.folderContents[this.jsonDocName];
+    if (this.jsonDocName !== null && name !== this.jsonDocName) {
+      // Guardado con otro nombre: el JSON pasa a llamarse así (es la raíz del mapa).
+      const { [this.jsonDocName]: _old, ...rest } = this.folderContents;
+      this.folderContents = { ...rest, [name]: content };
+      this.folderFiles = [name];
+      this.folderOptions = [{ label: name, value: name }];
+      this.rootFile = name;
+      this.reload();
+    }
+    this.jsonDocName = name;
+    this.jsonDocPath = path;
+    this.jsonDocSavedText = text.replace(/\n$/, '');
+    this.desktop?.setCsvDirty(false);
+    this.lastAction = `JSON guardado: ${name}`;
+  }
+
   /** Cambia el contenido de un fichero en todos los sitios (mapa, carpeta/CSV, cambios sin guardar). */
   /** Guarda el estado actual de los ficheros para poder deshacer el cambio que viene. Máximo 50 pasos. */
   private pushUndo(label: string): void {
@@ -1043,6 +1317,9 @@ export class AppComponent implements OnInit {
       this.csvChanges = { ...this.csvChanges, [file]: value };
       this.desktop?.setCsvDirty(true);
     }
+    if (this.jsonDocName !== null) {
+      this.desktop?.setCsvDirty(this.jsonDocDirty);
+    }
     if (this.selected) {
       this.selected = { ...this.selected };
     }
@@ -1055,7 +1332,9 @@ export class AppComponent implements OnInit {
     this.lastAction =
       this.csvText !== null
         ? `edit → ${file} (sin guardar: Archivo → Guardar CSV o Ctrl/⌘ + S)`
-        : `edit → ${file} (cambiado en memoria)`;
+        : this.jsonDocName !== null
+          ? `edit → ${file} (sin guardar: Archivo → Guardar JSON o Ctrl/⌘ + S)`
+          : `edit → ${file} (cambiado en memoria)`;
     console.log('[json-map demo] JSON editado', file, value);
   }
 
@@ -1151,13 +1430,10 @@ export class AppComponent implements OnInit {
       this.setError(new Error(`El CSV ${name} no tiene ficheros que se puedan leer (mira la consola).`));
       return;
     }
+    this.clearCsv();
     this.csvText = text;
     this.csvName = name;
     this.csvPath = path;
-    this.csvChanges = {};
-    this.csvNewFiles = [];
-    this.csvDeletedFiles = [];
-    this.undoSteps = [];
     this.desktop?.setCsvDirty(false);
     this.folderContents = contents;
     this.folderFiles = Object.keys(contents).sort();
@@ -1218,10 +1494,13 @@ export class AppComponent implements OnInit {
 
   /** Si hay cambios sin guardar, pregunta antes de perderlos. */
   private confirmDiscardCsvChanges(): boolean {
-    return this.csvChangeCount === 0 || window.confirm(`Hay ${this.csvChangeCount} fichero(s) editados sin guardar en ${this.csvName}. ¿Descartar los cambios?`);
+    return this.csvChangeCount === 0 || window.confirm(`Hay ${this.csvChangeCount} fichero(s) editados sin guardar en ${this.csvName || this.jsonDocName}. ¿Descartar los cambios?`);
   }
 
   private clearCsv(): void {
+    this.jsonDocName = null;
+    this.jsonDocPath = null;
+    this.jsonDocSavedText = '';
     this.csvText = null;
     this.csvName = '';
     this.csvPath = null;

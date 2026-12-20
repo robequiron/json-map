@@ -33,5 +33,7 @@ export interface DemoDesktopBridge {
   openCsv(): Promise<DemoOpenedCsv | null>;
   saveCsv(filePath: string, text: string): Promise<DemoCsvFile>;
   saveCsvAs(suggestedName: string, text: string): Promise<DemoCsvFile | null>;
+  openJson(): Promise<DemoOpenedCsv | null>;
+  saveJsonAs(suggestedName: string, text: string): Promise<DemoCsvFile | null>;
   setCsvDirty(isDirty: boolean): void;
 }

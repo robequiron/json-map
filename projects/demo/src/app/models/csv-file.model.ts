@@ -28,6 +28,8 @@ export interface DemoExtractTarget {
   key: string | null;
   /** Contenido del bloque, que pasa al fichero nuevo. */
   value: unknown;
+  /** El padre es un bloque interno del JSON abierto (Abrir JSON…), no un fichero. */
+  internal?: boolean;
 }
 
 /** Estado de los ficheros antes de un cambio, para Deshacer. */
@@ -50,4 +52,14 @@ export interface DemoFileUsage {
   appearances: number;
   /** Sitios distintos que lo nombran: cada fichero padre + ruta cuenta una vez. */
   places: number;
+}
+
+/** Último cálculo de si el JSON abierto (Abrir JSON…) tiene cambios sin guardar. */
+export interface DemoJsonDocDirty {
+  /** Contenido con el que se calculó. */
+  content: unknown;
+  /** Texto guardado con el que se comparó. */
+  savedText: string;
+  /** Si había cambios. */
+  dirty: boolean;
 }

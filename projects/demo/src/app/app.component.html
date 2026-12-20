@@ -68,6 +68,7 @@
   <!-- Selector de carpeta oculto: lo abre Archivo → Abrir carpeta de JSON… -->
   <input #folderInput class="hidden-input" type="file" webkitdirectory multiple (change)="onFolderSelected($event)" />
   <!-- Selector de CSV oculto: lo abre Archivo → Importar CSV… -->
+  <input #jsonInput class="hidden-input" type="file" accept=".json,application/json" (change)="onJsonSelected($event)" />
   <input #csvInput class="hidden-input" type="file" accept=".csv,text/csv" (change)="onCsvSelected($event)" />
 
   <span class="spacer"></span>
@@ -193,7 +194,7 @@
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
       <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
-      <strong *ngIf="expanded === 'newFile'">{{ extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName }}</strong>
+      <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName) }}</strong>
       <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
       <span class="hint" *ngIf="expanded === 'broken'">ficheros que algún JSON nombra y no se han podido cargar</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
@@ -259,7 +260,16 @@
         </table>
       </div>
       <form class="new-file" *ngIf="expanded === 'newFile'" (ngSubmit)="createNewFile()">
-        <p class="hint">
+        <p class="hint" *ngIf="jsonDocName">
+          Se añade a <code>{{ jsonDocName }}</code> como una propiedad de primer nivel (un JSON interno), al
+          guardar con Archivo → Guardar JSON.
+          <ng-container *ngIf="!extractTarget">Empieza vacío (<code>{{ '{' }}{{ '}' }}</code>).</ng-container>
+          <ng-container *ngIf="extractTarget">
+            Lleva el bloque copiado y, en <code>{{ extractTarget.file }}</code>, el bloque se sustituye por
+            <code>"prop:{{ newFileForm.name || 'bloque-nuevo.json' }}"</code>.
+          </ng-container>
+        </p>
+        <p class="hint" *ngIf="!jsonDocName">
           Se añade al CSV como una fila <code>property</code> más, con la misma estructura que las demás
           (<code>&lt;descProp&gt;</code> y <code>&lt;valueProp&gt;</code>), al guardar con Archivo → Guardar CSV.
           <ng-container *ngIf="!extractTarget">Empieza vacío (<code>{{ '{' }}{{ '}' }}</code>) y se abre para editarlo.</ng-container>
@@ -269,14 +279,14 @@
           </ng-container>
         </p>
         <label class="new-file__field">
-          <span>Nombre (COD_PROP)</span>
+          <span>{{ jsonDocName ? 'Nombre del bloque' : 'Nombre (COD_PROP)' }}</span>
           <input name="name" [(ngModel)]="newFileForm.name" placeholder="ohhda.widget.nuevo.config.json" autofocus />
         </label>
-        <label class="new-file__field">
+        <label class="new-file__field" *ngIf="!jsonDocName">
           <span>Descripción (DESC_PROP)</span>
           <textarea name="description" rows="3" [(ngModel)]="newFileForm.description" placeholder="Json que define…"></textarea>
         </label>
-        <div class="new-file__row">
+        <div class="new-file__row" *ngIf="!jsonDocName">
           <label class="new-file__field">
             <span>Módulo</span>
             <input
@@ -294,7 +304,7 @@
         <div class="error-inline" *ngIf="newFileError">{{ newFileError }}</div>
         <div class="new-file__actions">
           <button type="button" (click)="expanded = null">Cancelar</button>
-          <button type="submit" class="button-primary">{{ extractTarget ? 'Crear y sustituir' : 'Crear y editar' }}</button>
+          <button type="submit" class="button-primary">{{ extractTarget ? 'Crear y sustituir' : jsonDocName ? 'Crear' : 'Crear y editar' }}</button>
         </div>
       </form>
       <div class="about" *ngIf="expanded === 'about'">

@@ -45,7 +45,7 @@ En la demo:
 - **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS). Con una carpeta o un CSV cargado, **Volver al ejemplo** restaura la `baseUrl` y la raíz del ejemplo.
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
-  - **Archivo:** Abrir carpeta de JSON…, Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
+  - **Archivo:** Abrir carpeta de JSON… (todos los JSON de una carpeta), Abrir JSON… (un solo JSON con sus bloques internos), Guardar JSON y Guardar JSON como… (con un JSON abierto), Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
   - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Editar:** Deshacer (Ctrl/⌘ + Z).
@@ -591,6 +591,50 @@ Si el fichero que contiene una referencia tiene en su primer nivel una propiedad
 - Funciona con cualquier regla (`prop:`, `widgetprop`, `$$extends`…) y a cualquier profundidad: las referencias de un bloque interno se buscan primero en el mismo fichero.
 - Si el nombre no está dentro, se descarga como fichero aparte, así que se pueden mezclar internos y externos.
 - En el mapa salen en azul claro (`internalBackground` / `internalBorder` del tema), con `internal: true` en el nodo y una `url` acabada en `#nombre`, por ejemplo `config.json#widget.config.condition.json`.
+
+### Abrir un solo JSON y editar sus bloques internos (demo)
+
+Hay dos formas de abrir JSON en la demo:
+
+| Menú | Qué abre |
+|---|---|
+| **Archivo → Abrir carpeta de JSON…** | Todos los JSON de una carpeta; cada fichero es un nodo |
+| **Archivo → Abrir JSON…** | Un solo JSON, que es la raíz del mapa; sus bloques internos (propiedades de primer nivel que se llaman como el fichero al que apunta una referencia) salen colgando de él, en azul claro |
+
+Con un JSON abierto se trabaja como con el CSV, pero los "ficheros" son bloques internos del mismo JSON:
+
+- **Sacar a un bloque interno** (acción de línea en objetos y arrays): el bloque pasa a ser una propiedad de primer nivel con el nombre que se elija, y en su sitio queda `"prop:nombre"`. Funciona en la raíz y dentro de otro bloque interno.
+- **Traer aquí el contenido** (acción de línea en `"prop:bloque"`): la línea pasa a tener el contenido del bloque, con confirmación. Si nadie más lo nombra, el bloque se quita del JSON.
+- **Herramientas → Nuevo bloque interno…**: añade una propiedad de primer nivel vacía (`{}`).
+- **Editar un bloque interno** en el visor cambia su propiedad dentro del JSON.
+- **Archivo → Guardar JSON** (Ctrl/⌘ + S) y **Guardar JSON como…**: en la app de escritorio, con los diálogos del sistema; en el navegador, se descarga. Se escribe con 2 espacios de sangría. Al cerrar con cambios sin guardar, avisa.
+- **Editar → Deshacer** (Ctrl/⌘ + Z) deshace cualquiera de estos pasos.
+
+Ejemplo: al sacar `config.column` de `widget.config.condition.json` a un bloque llamado `widget.condition.column.json`,
+
+```json
+{
+  "wcList": [[{ "widgetprop": "widget.config.condition.json" }]],
+  "widget.config.condition.json": { "config": { "column": [{ "fhirpath": "id" }] } }
+}
+```
+
+pasa a ser
+
+```json
+{
+  "wcList": [[{ "widgetprop": "widget.config.condition.json" }]],
+  "widget.config.condition.json": { "config": { "column": "prop:widget.condition.column.json" } },
+  "widget.condition.column.json": [{ "fhirpath": "id" }]
+}
+```
+
+Mapa resultante:
+
+- Nodos: `{ id: "config.json", tipo: "fichero" }`, `{ id: "config.json#widget.config.condition.json", tipo: "interno" }`, `{ id: "config.json#widget.condition.column.json", tipo: "interno" }`.
+- Aristas: `config.json → widget.config.condition.json` (campo `wcList[][].widgetprop`, cardinalidad 1) y `widget.config.condition.json → widget.condition.column.json` (campo `config.column`, cardinalidad 1).
+
+Supuestos: los bloques internos viven en el primer nivel del JSON abierto (es donde los busca `JsonTreeBuilder`), y su nombre no lleva espacios. Una referencia a un nombre que no está dentro sale como error (no hay carpeta de donde cargarlo), y se puede ver en Herramientas → Referencias rotas.
 
 ### Componer el JSON completo (`composeNode`)
 

@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld('jsonMapDesktop', {
   saveCsv: (filePath, text) => ipcRenderer.invoke('csv:save', filePath, text),
   /** Pregunta dónde guardar y guarda. Devuelve { path, name } o null si se cancela. */
   saveCsvAs: (suggestedName, text) => ipcRenderer.invoke('csv:saveAs', suggestedName, text),
+  /** Abre el diálogo para elegir un JSON y lo lee. Devuelve { path, name, text } o null si se cancela. Se guarda con saveCsv (escribe el texto en la ruta). */
+  openJson: () => ipcRenderer.invoke('json:open'),
+  /** Pregunta dónde guardar el JSON y lo guarda. Devuelve { path, name } o null si se cancela. */
+  saveJsonAs: (suggestedName, text) => ipcRenderer.invoke('json:saveAs', suggestedName, text),
   /** Avisa de si hay cambios sin guardar, para preguntar al cerrar la ventana. */
   setCsvDirty: (isDirty) => ipcRenderer.send('csv:setDirty', isDirty),
 });

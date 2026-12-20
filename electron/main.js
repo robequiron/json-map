@@ -65,6 +65,7 @@ function registerRulesIpc() {
 let csvDirty = false;
 
 const CSV_FILTERS = [{ name: 'CSV', extensions: ['csv'] }];
+const JSON_FILTERS = [{ name: 'JSON', extensions: ['json'] }];
 
 /**
  * Abrir y guardar el CSV como un documento: la página no tiene acceso al disco, así que pide aquí el
@@ -94,6 +95,33 @@ function registerCsvIpc() {
       title: 'Guardar CSV como',
       defaultPath: suggestedName,
       filters: CSV_FILTERS,
+    });
+    if (canceled || !filePath) {
+      return null;
+    }
+    await fs.writeFile(filePath, text, 'utf8');
+    return { path: filePath, name: path.basename(filePath) };
+  });
+  // Un solo JSON (con sus bloques internos): se abre y se guarda igual que el CSV.
+  ipcMain.handle('json:open', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Abrir JSON',
+      filters: JSON_FILTERS,
+      properties: ['openFile'],
+    });
+    if (canceled || filePaths.length === 0) {
+      return null;
+    }
+    const filePath = filePaths[0];
+    return { path: filePath, name: path.basename(filePath), text: await fs.readFile(filePath, 'utf8') };
+  });
+  ipcMain.handle('json:saveAs', async (event, suggestedName, text) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: 'Guardar JSON como',
+      defaultPath: suggestedName,
+      filters: JSON_FILTERS,
     });
     if (canceled || !filePath) {
       return null;
