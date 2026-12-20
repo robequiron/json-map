@@ -154,3 +154,32 @@
 >
   <i class="pi pi-home" aria-hidden="true"></i>
 </button>
+
+<div class="jm-zoom" *ngIf="zoomControls && zoomEnabled && layout">
+  <button type="button" class="jm-zoom__btn" title="Alejar" aria-label="Alejar" (click)="zoomOut()" [disabled]="atMinZoom">
+    <i class="pi pi-minus" aria-hidden="true"></i>
+  </button>
+  <button type="button" class="jm-zoom__value" title="Volver al 100 %" (click)="zoomReset()">{{ zoomPercent }} %</button>
+  <button type="button" class="jm-zoom__btn" title="Acercar" aria-label="Acercar" (click)="zoomIn()" [disabled]="atMaxZoom">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+  </button>
+</div>
+
+<div
+  class="jm-vscroll"
+  *ngIf="verticalScroll && showVerticalScroll"
+  [class.jm-vscroll--active]="verticalScrollDragging"
+  title="Arrastra para subir o bajar por el mapa"
+>
+  <div class="jm-vscroll__track" #verticalScrollTrack (mousedown)="onVerticalScrollStart($event)">
+    <span class="jm-vscroll__line"></span>
+    <span class="jm-vscroll__tick" *ngFor="let tick of verticalScrollTicks" [style.top.%]="tick"></span>
+    <span
+      class="jm-vscroll__knob"
+      [style.top.%]="verticalScrollRatio * 100"
+      (mousedown)="onVerticalScrollStart($event)"
+    >
+      <i class="pi pi-sort" aria-hidden="true"></i>
+    </span>
+  </div>
+</div>

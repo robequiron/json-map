@@ -112,7 +112,10 @@
     <ng-container *ngIf="selected as node">
       <dl>
         <dt>Fichero</dt>
-        <dd>{{ node.file }}</dd>
+        <dd>
+          {{ node.file }}
+          <span class="unsaved" *ngIf="csvChanges.hasOwnProperty(node.file)" title="Editado: Archivo → Guardar CSV o Ctrl/⌘ + S">● sin guardar</span>
+        </dd>
         <dt>URL</dt>
         <dd>{{ node.url }}</dd>
         <dt>Estado</dt>
@@ -150,7 +153,13 @@
         <button *ngIf="node.status === 'loaded'" type="button" class="link" (click)="expanded = 'content'">Ampliar</button>
       </div>
       <div class="viewer" *ngIf="node.status === 'loaded'">
-        <jv-json-viewer #contentViewer [value]="node.content" [defaultDepth]="2"></jv-json-viewer>
+        <jv-json-viewer
+          #contentViewer
+          [value]="node.content"
+          [defaultDepth]="2"
+          [actions]="canExtract(node) ? lineActions : []"
+          (lineAction)="onLineAction($event)"
+        ></jv-json-viewer>
       </div>
       <pre *ngIf="node.status === 'error'">{{ node.error }}</pre>
       <pre *ngIf="node.status === 'cycle'">No se ha abierto: el fichero ya está más arriba en la misma rama.</pre>
@@ -160,7 +169,7 @@
 
 <!-- Visor ampliado a pantalla completa -->
 <div class="overlay" *ngIf="expanded" (click)="expanded = null">
-  <div class="overlay__panel" (click)="$event.stopPropagation()">
+  <div class="overlay__panel" [class.overlay__panel--small]="expanded === 'newFile'" (click)="$event.stopPropagation()">
     <header class="overlay__header">
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
       <button
@@ -172,6 +181,7 @@
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
       <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
+      <strong *ngIf="expanded === 'newFile'">{{ extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName }}</strong>
       <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
       <span class="hint" *ngIf="expanded === 'broken'">ficheros que algún JSON nombra y no se han podido cargar</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
@@ -191,6 +201,8 @@
         *ngIf="expanded === 'content'"
         [value]="selected?.content"
         [defaultDepth]="3"
+        [actions]="selected && canExtract(selected) ? lineActions : []"
+        (lineAction)="onLineAction($event)"
       ></jv-json-viewer>
       <jv-json-viewer *ngIf="expanded === 'compose'" [value]="composed" [defaultDepth]="3"></jv-json-viewer>
       <jv-json-viewer *ngIf="expanded === 'config'" [value]="configPreview" [defaultDepth]="5"></jv-json-viewer>
@@ -234,6 +246,45 @@
           </tbody>
         </table>
       </div>
+      <form class="new-file" *ngIf="expanded === 'newFile'" (ngSubmit)="createNewFile()">
+        <p class="hint">
+          Se añade al CSV como una fila <code>property</code> más, con la misma estructura que las demás
+          (<code>&lt;descProp&gt;</code> y <code>&lt;valueProp&gt;</code>), al guardar con Archivo → Guardar CSV.
+          <ng-container *ngIf="!extractTarget">Empieza vacío (<code>{{ '{' }}{{ '}' }}</code>) y se abre para editarlo.</ng-container>
+          <ng-container *ngIf="extractTarget">
+            Lleva el bloque copiado y, en <code>{{ extractTarget.file }}</code>, el bloque se sustituye por
+            <code>"prop:{{ newFileForm.name || 'fichero-nuevo.json' }}"</code>.
+          </ng-container>
+        </p>
+        <label class="new-file__field">
+          <span>Nombre (COD_PROP)</span>
+          <input name="name" [(ngModel)]="newFileForm.name" placeholder="ohhda.widget.nuevo.config.json" autofocus />
+        </label>
+        <label class="new-file__field">
+          <span>Descripción (DESC_PROP)</span>
+          <textarea name="description" rows="3" [(ngModel)]="newFileForm.description" placeholder="Json que define…"></textarea>
+        </label>
+        <div class="new-file__row">
+          <label class="new-file__field">
+            <span>Módulo</span>
+            <input
+              name="module"
+              [(ngModel)]="newFileForm.module"
+              [readonly]="newFileModuleDetected"
+              [title]="newFileModuleDetected ? 'Sale del CSV abierto' : ''"
+            />
+          </label>
+          <label class="new-file__field">
+            <span>Sección</span>
+            <input name="section" [(ngModel)]="newFileForm.section" readonly title="De momento no se puede cambiar" />
+          </label>
+        </div>
+        <div class="error-inline" *ngIf="newFileError">{{ newFileError }}</div>
+        <div class="new-file__actions">
+          <button type="button" (click)="expanded = null">Cancelar</button>
+          <button type="submit" class="button-primary">{{ extractTarget ? 'Crear y sustituir' : 'Crear y editar' }}</button>
+        </div>
+      </form>
       <div class="about" *ngIf="expanded === 'about'">
         <h2>json-map <small>demo {{ demoVersion }}</small></h2>
         <p>Mapa de ficheros JSON de configuración que se referencian entre sí.</p>

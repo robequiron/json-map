@@ -3,7 +3,7 @@
 // Carga la demo compilada en dist/demo (`npm run electron:start` o el .dmg) a través del protocolo propio
 // app://. Con file:// Chromium bloquea las peticiones a assets (rules.json, los JSON de ejemplo…) y la
 // demo no podría cargar nada.
-const { app, BrowserWindow, Menu, ipcMain, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -61,6 +61,51 @@ function registerRulesIpc() {
   });
 }
 
+/** True mientras el CSV abierto tiene cambios sin guardar (lo avisa la página con csv:setDirty). */
+let csvDirty = false;
+
+const CSV_FILTERS = [{ name: 'CSV', extensions: ['csv'] }];
+
+/**
+ * Abrir y guardar el CSV como un documento: la página no tiene acceso al disco, así que pide aquí el
+ * diálogo y la lectura o escritura. Se guarda en UTF-8, como se leyó.
+ */
+function registerCsvIpc() {
+  ipcMain.handle('csv:open', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Abrir CSV',
+      filters: CSV_FILTERS,
+      properties: ['openFile'],
+    });
+    if (canceled || filePaths.length === 0) {
+      return null;
+    }
+    const filePath = filePaths[0];
+    return { path: filePath, name: path.basename(filePath), text: await fs.readFile(filePath, 'utf8') };
+  });
+  ipcMain.handle('csv:save', async (_event, filePath, text) => {
+    await fs.writeFile(filePath, text, 'utf8');
+    return { path: filePath, name: path.basename(filePath) };
+  });
+  ipcMain.handle('csv:saveAs', async (event, suggestedName, text) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: 'Guardar CSV como',
+      defaultPath: suggestedName,
+      filters: CSV_FILTERS,
+    });
+    if (canceled || !filePath) {
+      return null;
+    }
+    await fs.writeFile(filePath, text, 'utf8');
+    return { path: filePath, name: path.basename(filePath) };
+  });
+  ipcMain.on('csv:setDirty', (_event, isDirty) => {
+    csvDirty = !!isDirty;
+  });
+}
+
 /** Menú nativo mínimo: el de la app en Mac, Edición (copiar/pegar), Ver (recargar, herramientas) y Ventana. */
 function buildMenu() {
   const template = [
@@ -96,12 +141,33 @@ function createWindow() {
     return { action: 'allow' };
   });
 
+  // Al cerrar con cambios sin guardar en el CSV, se pregunta antes, como en un documento.
+  win.on('close', (event) => {
+    if (!csvDirty) {
+      return;
+    }
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      buttons: ['Cancelar', 'Cerrar sin guardar'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Hay cambios sin guardar en el CSV.',
+      detail: 'Usa Archivo → Guardar CSV (Ctrl/⌘ + S) para no perderlos.',
+    });
+    if (choice === 0) {
+      event.preventDefault();
+    } else {
+      csvDirty = false;
+    }
+  });
+
   win.loadURL('app://demo/');
 }
 
 app.whenReady().then(() => {
   serveDist();
   registerRulesIpc();
+  registerCsvIpc();
   buildMenu();
   createWindow();
   // En Mac, al pulsar el icono del Dock sin ventanas abiertas se abre una nueva.

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { DemoDesktopBridge } from './models/desktop-bridge.model';
-import { csvToDocuments } from './csv-import';
+import { csvToDocuments, serverCsvDefaults, updateCsvText } from './csv-import';
+import { DemoExtractTarget, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmBrokenReference,
@@ -14,11 +15,12 @@ import {
   JsonTreeLoaderService,
   buildMapReport,
   compileRules,
+  findReferences,
   composeNode,
   findBrokenReferences,
   reportToHtml,
 } from '@robequiron/json-map';
-import { JsonViewerComponent } from '@robequiron/json-viewer';
+import { JsonViewerComponent, JvLineAction, JvLineActionEvent } from '@robequiron/json-viewer';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
 import { DemoMenu, DemoMenuItem } from './models/demo-menu.model';
@@ -107,6 +109,46 @@ export class AppComponent implements OnInit {
    * Repeticiones). Se calcula una vez al cargar el árbol.
    */
   usageByFile = new Map<string, number>();
+  /** Texto del CSV abierto tal como está en disco (o como se guardó por última vez). null sin CSV. */
+  csvText: string | null = null;
+  /** Nombre del CSV abierto, para mostrarlo y como nombre al guardar. */
+  csvName = '';
+  /** Ruta del CSV en el ordenador (solo en la app de escritorio). Con ella, Guardar sobrescribe sin preguntar. */
+  csvPath: string | null = null;
+  /** Ficheros editados desde que se abrió o guardó el CSV, con su contenido nuevo. */
+  csvChanges: Record<string, unknown> = {};
+  /** Ficheros creados con Herramientas → Nuevo fichero… que aún no se han guardado en el CSV. */
+  csvNewFiles: DemoNewCsvFile[] = [];
+  /** Ficheros que se quitarán del CSV al guardar (los trae otro fichero y nadie más los usa). */
+  csvDeletedFiles: string[] = [];
+  /** Datos del formulario Nuevo fichero. */
+  newFileForm: DemoNewCsvFile = { name: '', description: '', module: 'OHHDA', section: 'GENERAL' };
+  /** Error del formulario Nuevo fichero (nombre vacío, repetido…), o null. */
+  newFileError: string | null = null;
+  /** El módulo del formulario Nuevo fichero sale del CSV abierto y no se puede cambiar. */
+  newFileModuleDetected = false;
+  /** Bloque que se está sacando a un fichero nuevo, o null si el formulario crea un fichero vacío. */
+  extractTarget: DemoExtractTarget | null = null;
+  /** Pasos que se pueden deshacer (el último, al final). Se vacía al abrir otro CSV, carpeta o ejemplo. */
+  undoSteps: DemoUndoStep[] = [];
+  /**
+   * Acción de línea del visor (json-viewer 1.2): en objetos y arrays, copia el bloque, lo lleva a un fichero
+   * nuevo del CSV y deja en su sitio `"prop:fichero-nuevo.json"`.
+   */
+  readonly lineActions: JvLineAction[] = [
+    {
+      name: 'extractFile',
+      icon: 'pi pi-file-export',
+      title: 'Sacar a fichero nuevo: copia este bloque a un fichero del CSV y deja aquí "prop:fichero"',
+      kinds: ['object', 'array'],
+    },
+    {
+      name: 'inlineFile',
+      icon: 'pi pi-file-import',
+      title: 'Traer aquí el contenido del fichero al que apunta esta línea (y quitarlo del CSV si nadie más lo usa)',
+      kinds: ['primitive'],
+    },
+  ];
   selected: JmNode | null = null;
   loading = false;
   error: string | null = null;
@@ -118,13 +160,15 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'broken' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'broken' | 'newFile' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
   readonly demoVersion = '0.3.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
 
   private folderContents: Record<string, unknown> = {};
+  /** Fichero que hay que volver a seleccionar y centrar cuando llegue el árbol nuevo (tras editarlo). */
+  private refocusFile: string | null = null;
   private resizeStartX = 0;
   private resizeStartWidth = 0;
 
@@ -279,6 +323,10 @@ export class AppComponent implements OnInit {
     if (files.length === 0) {
       return;
     }
+    if (!this.confirmDiscardCsvChanges()) {
+      return;
+    }
+    this.clearCsv();
     const contents: Record<string, unknown> = {};
     for (const file of files) {
       // Ruta relativa a la carpeta elegida, sin el nombre de la propia carpeta.
@@ -306,20 +354,153 @@ export class AppComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (file) {
+      this.loadCsvText(await file.text(), file.name, null);
+    }
+  }
+
+  /**
+   * Archivo → Abrir CSV…: en la app de escritorio, con el diálogo del sistema (así se conoce la ruta y
+   * Guardar puede sobrescribir el mismo fichero); en el navegador, con el selector de ficheros.
+   */
+  openCsv(): void {
+    if (!this.confirmDiscardCsvChanges()) {
       return;
     }
-    const contents = csvToDocuments(await file.text(), this.documentNameKey, this.documentValueKey);
-    if (Object.keys(contents).length === 0) {
-      this.setError(new Error(`El CSV ${file.name} no tiene ficheros que se puedan leer (mira la consola).`));
+    if (!this.desktop) {
+      this.csvInput?.nativeElement.click();
       return;
     }
-    this.folderContents = contents;
-    this.folderFiles = Object.keys(contents).sort();
-    this.folderOptions = this.folderFiles.map((f) => ({ label: f, value: f }));
-    this.rootFile = this.folderFiles.includes(this.rootFile) ? this.rootFile : this.folderFiles[0];
-    this.source = 'folder';
+    this.desktop.openCsv().then(
+      (opened) => opened && this.loadCsvText(opened.text, opened.name, opened.path),
+      (error: unknown) => this.setError(error),
+    );
+  }
+
+  /**
+   * Herramientas → Nuevo fichero…: abre el formulario con el módulo y la sección más usados en el CSV.
+   */
+  openNewFile(): void {
+    this.extractTarget = null;
+    const defaults = serverCsvDefaults(this.csvText ?? '');
+    this.newFileModuleDetected = defaults.detected;
+    this.newFileForm = { name: '', description: '', module: defaults.module, section: defaults.section };
+    this.newFileError = null;
+    this.expanded = 'newFile';
+  }
+
+  /**
+   * Botón Crear del formulario: añade el fichero, vacío ({}), a los ficheros del CSV y lo abre en el
+   * visor de edición. Se escribe en el CSV, como una fila property más, al guardar.
+   */
+  createNewFile(): void {
+    const newFile: DemoNewCsvFile = {
+      name: this.newFileForm.name.trim(),
+      description: this.newFileForm.description.trim(),
+      module: this.newFileForm.module.trim(),
+      section: this.newFileForm.section.trim(),
+    };
+    this.newFileError = this.validateNewFile(newFile);
+    if (this.newFileError) {
+      return;
+    }
+    const extractTarget = this.extractTarget;
+    this.extractTarget = null;
+    this.pushUndo(extractTarget ? `Sacar bloque a ${newFile.name}` : `Nuevo fichero ${newFile.name}`);
+    // Sacando un bloque, el fichero nuevo lleva su contenido; si no, empieza vacío.
+    const content = extractTarget ? structuredClone(extractTarget.value) : {};
+    this.folderContents = { ...this.folderContents, [newFile.name]: content };
+    this.folderFiles = Object.keys(this.folderContents).sort();
+    this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
+    this.csvNewFiles = [...this.csvNewFiles, newFile];
+    this.csvChanges = { ...this.csvChanges, [newFile.name]: content };
+    this.desktop?.setCsvDirty(true);
+    this.lastAction = `nuevo fichero → ${newFile.name} (sin guardar: Archivo → Guardar CSV o Ctrl/⌘ + S)`;
+    if (extractTarget) {
+      // En el padre, el bloque se sustituye por la referencia al fichero nuevo; el mapa se reconstruye y
+      // el fichero nuevo aparece colgando del padre.
+      const parentContent = structuredClone(this.folderContents[extractTarget.file]);
+      const updatedParent = setAtPointer(parentContent, extractTarget.pointer, `prop:${newFile.name}`);
+      this.expanded = null;
+      this.applyContentChange(extractTarget.file, updatedParent);
+      this.lastAction = `${extractTarget.file} → bloque sacado a ${newFile.name} (sin guardar: Ctrl/⌘ + S)`;
+      return;
+    }
+    // Se vuelve a pintar "#" (sale como aislado hasta que otro lo nombre) y se abre para editarlo.
     this.loadAll();
+    this.selected = {
+      id: newFile.name,
+      file: newFile.name,
+      url: newFile.name,
+      depth: 1,
+      status: 'loaded',
+      content,
+      children: [],
+    };
+    this.startEdit();
+  }
+
+  /** Número de ficheros editados sin guardar en el CSV. */
+  get csvChangeCount(): number {
+    return Object.keys(this.csvChanges).length + this.csvDeletedFiles.length;
+  }
+
+  /**
+   * Archivo → Guardar CSV (Ctrl/⌘ + S): escribe los ficheros editados en el CSV, como en un documento.
+   * En la app de escritorio sobrescribe el CSV abierto; en el navegador lo descarga con el mismo nombre.
+   */
+  saveCsv(): void {
+    if (this.csvText === null) {
+      return;
+    }
+    const text = this.buildCsvText();
+    if (this.desktop && this.csvPath) {
+      this.desktop.saveCsv(this.csvPath, text).then(
+        (saved) => this.afterCsvSaved(text, saved.name, saved.path),
+        (error: unknown) => this.setError(error),
+      );
+    } else if (this.desktop) {
+      this.saveCsvAs();
+    } else {
+      downloadText(text, this.csvName || 'configuracion.csv');
+      this.afterCsvSaved(text, this.csvName, null);
+    }
+  }
+
+  /** Archivo → Guardar CSV como…: pregunta dónde guardarlo (o lo descarga en el navegador). */
+  saveCsvAs(): void {
+    if (this.csvText === null) {
+      return;
+    }
+    const text = this.buildCsvText();
+    if (!this.desktop) {
+      downloadText(text, this.csvName || 'configuracion.csv');
+      this.afterCsvSaved(text, this.csvName, null);
+      return;
+    }
+    this.desktop.saveCsvAs(this.csvName || 'configuracion.csv', text).then(
+      (saved) => saved && this.afterCsvSaved(text, saved.name, saved.path),
+      (error: unknown) => this.setError(error),
+    );
+  }
+
+  /** Ctrl/⌘ + S guarda el CSV abierto. */
+  @HostListener('document:keydown.control.s', ['$event'])
+  @HostListener('document:keydown.meta.s', ['$event'])
+  onSaveShortcut(event: Event): void {
+    if (this.csvText !== null) {
+      event.preventDefault();
+      this.saveCsv();
+    }
+  }
+
+  /** En el navegador, avisa al cerrar o recargar la pestaña con cambios sin guardar. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.desktop && this.csvChangeCount > 0) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   /**
@@ -354,6 +535,10 @@ export class AppComponent implements OnInit {
    * Sin esto, se pedía al servidor el fichero elegido en el CSV, que no está en assets, y daba error.
    */
   backToExample(): void {
+    if (!this.confirmDiscardCsvChanges()) {
+      return;
+    }
+    this.clearCsv();
     this.folderContents = {};
     this.folderFiles = [];
     this.folderOptions = [];
@@ -469,12 +654,31 @@ export class AppComponent implements OnInit {
         label: 'Archivo',
         submenu: [
           { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
-          { label: 'Importar CSV…', click: () => this.csvInput?.nativeElement.click() },
+          { label: 'Abrir CSV…', click: () => this.openCsv() },
+          ...(this.csvText === null
+            ? []
+            : [
+                {
+                  label: this.csvChangeCount
+                    ? `Guardar CSV (${this.csvChangeCount} cambio${this.csvChangeCount > 1 ? 's' : ''})`
+                    : 'Guardar CSV',
+                  alert: this.csvChangeCount > 0,
+                  click: () => this.saveCsv(),
+                },
+                { label: 'Guardar CSV como…', click: () => this.saveCsvAs() },
+
+              ]),
           { label: 'Todos los JSON (#)', click: () => this.loadAll() },
           { type: 'separator' },
           { label: 'Exportar a PDF…', click: () => this.exportPdf() },
           { type: 'separator' },
           { label: 'Recargar', click: () => this.reload() },
+        ],
+      },
+      {
+        label: 'Editar',
+        submenu: [
+          { label: 'Deshacer', click: () => this.undo() },
         ],
       },
       {
@@ -516,6 +720,7 @@ export class AppComponent implements OnInit {
         submenu: [
           // Input [config] es para la demo web (showcase de la librería); en la app de escritorio no hace falta.
           ...(this.desktop ? [] : [{ label: 'Input [config]', click: () => this.openTool('config') }]),
+          ...(this.csvText === null ? [] : [{ label: 'Nuevo fichero…', click: () => this.openNewFile() }]),
           {
             label: `Referencias rotas (${this.brokenRefs.length})`,
             alert: this.brokenRefs.length > 0,
@@ -625,11 +830,198 @@ export class AppComponent implements OnInit {
     if (!this.selected) {
       return;
     }
-    this.selected.content = value;
-    this.selected = { ...this.selected };
-    this.lastAction = `edit → ${this.selected.file} (cambiado en memoria)`;
-    console.log('[json-map demo] JSON editado', this.selected.file, value);
+    this.pushUndo(`Editar ${this.selected.file}`);
+    this.applyContentChange(this.selected.file, value);
     this.expanded = null;
+  }
+
+  /**
+   * Archivo → Deshacer (Ctrl/⌘ + Z): vuelve los ficheros a como estaban antes del último cambio (edición,
+   * fichero nuevo o bloque sacado a otro fichero) y reconstruye el mapa. Se puede repetir.
+   */
+  undo(): void {
+    const step = this.undoSteps.pop();
+    if (!step) {
+      return;
+    }
+    this.undoSteps = [...this.undoSteps];
+    this.folderContents = step.folderContents;
+    this.csvChanges = step.csvChanges;
+    this.csvNewFiles = step.csvNewFiles;
+    this.csvDeletedFiles = step.csvDeletedFiles;
+    this.folderFiles = Object.keys(this.folderContents).sort();
+    this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
+    this.desktop?.setCsvDirty(this.csvChangeCount > 0);
+    const selectedFile = this.selected?.file;
+    if (selectedFile && !(selectedFile in this.folderContents)) {
+      this.selected = null;
+    }
+    this.refocusFile = this.selected?.file ?? null;
+    this.lastAction = `deshecho: ${step.label}`;
+    this.reload();
+  }
+
+  /** Ctrl/⌘ + Z deshace, salvo mientras se escribe en un campo (ahí deshace el propio campo). */
+  @HostListener('document:keydown.control.z', ['$event'])
+  @HostListener('document:keydown.meta.z', ['$event'])
+  onUndoShortcut(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    if (!typing && this.undoSteps.length > 0) {
+      event.preventDefault();
+      this.undo();
+    }
+  }
+
+  /**
+   * Acción de línea del visor. "extractFile": copia el bloque al portapapeles y abre el formulario de
+   * fichero nuevo, con un nombre propuesto (fichero padre + propiedad).
+   */
+  onLineAction(event: JvLineActionEvent): void {
+    if (event.action.name === 'inlineFile') {
+      this.inlineReference(event);
+      return;
+    }
+    if (event.action.name !== 'extractFile' || !this.selected) {
+      return;
+    }
+    navigator.clipboard?.writeText(JSON.stringify(event.value, null, 2)).catch(() => undefined);
+    const parentBase = this.selected.file.replace(/\.json$/i, '');
+    const keyPart = (event.key ?? event.path.split(/[.[\]]/).filter(Boolean).pop() ?? 'bloque').replace(/[^\w.-]/g, '');
+    const defaults = serverCsvDefaults(this.csvText ?? '');
+    this.newFileModuleDetected = defaults.detected;
+    this.extractTarget = { file: this.selected.file, pointer: event.pointer, key: event.key, value: event.value };
+    this.newFileForm = {
+      name: `${parentBase}.${keyPart}.json`,
+      description: `Bloque ${event.path} de ${this.selected.file}`,
+      module: defaults.module,
+      section: defaults.section,
+    };
+    this.newFileError = null;
+    this.expanded = 'newFile';
+  }
+
+  /** La acción de sacar a fichero nuevo solo sale con un CSV abierto y en ficheros cargados (no bloques internos). */
+  canExtract(node: JmNode): boolean {
+    return this.csvText !== null && node.status === 'loaded' && !node.internal && !node.virtual && node.file in this.folderContents;
+  }
+
+  /**
+   * Acción "Traer aquí el contenido": lo contrario de sacar a fichero. En la línea `"x": "prop:hijo.json"`,
+   * sustituye el valor por el contenido de hijo.json. Si después ningún otro fichero lo nombra, el hijo se
+   * quita del CSV al guardar.
+   */
+  inlineReference(event: JvLineActionEvent): void {
+    const parent = this.selected;
+    const parentPointerSegments = pointerSegments(event.pointer);
+    const child = parent?.children.find(
+      (candidate) =>
+        !!candidate.reference &&
+        candidate.reference.segments.length === parentPointerSegments.length &&
+        candidate.reference.segments.every((segment, index) => String(segment) === parentPointerSegments[index]),
+    );
+    if (!parent || !child?.reference) {
+      this.lastAction = `${event.path}: esta línea no apunta a ningún fichero`;
+      return;
+    }
+    if (child.reference.merge) {
+      this.lastAction = `${event.path}: es una herencia ($$extends); no se puede traer aquí`;
+      return;
+    }
+    if (child.internal || !(child.file in this.folderContents)) {
+      this.lastAction = `${child.file}: no está en el CSV, no se puede traer`;
+      return;
+    }
+    this.pushUndo(`Traer ${child.file} a ${parent.file}`);
+    const updatedParent = setAtPointer(
+      structuredClone(this.folderContents[parent.file]),
+      event.pointer,
+      structuredClone(this.folderContents[child.file]),
+    );
+    const otherUses = this.countReferencesTo(child.file, { ...this.folderContents, [parent.file]: updatedParent });
+    if (otherUses === 0) {
+      this.removeFile(child.file);
+    }
+    this.applyContentChange(parent.file, updatedParent);
+    this.lastAction =
+      otherUses === 0
+        ? `${child.file} traído a ${parent.file} y quitado del CSV (nadie más lo usaba). Sin guardar: Ctrl/⌘ + S`
+        : `${child.file} traído a ${parent.file}; se queda en el CSV porque lo usan ${otherUses} sitio(s) más. Sin guardar: Ctrl/⌘ + S`;
+  }
+
+  /** Cuántas referencias hay a un fichero en todos los ficheros, con las reglas actuales. */
+  private countReferencesTo(file: string, documents: Record<string, unknown>): number {
+    const compiledRules = compileRules(this.rules);
+    return Object.entries(documents).reduce(
+      (total, [documentName, content]) =>
+        documentName === file
+          ? total
+          : total + findReferences(content, compiledRules).filter((reference) => reference.file === file).length,
+      0,
+    );
+  }
+
+  /** Quita un fichero de la carpeta/CSV: si era nuevo y sin guardar, desaparece; si no, se borra su fila al guardar. */
+  private removeFile(file: string): void {
+    const { [file]: _removed, ...remainingContents } = this.folderContents;
+    this.folderContents = remainingContents;
+    const { [file]: _removedChange, ...remainingChanges } = this.csvChanges;
+    this.csvChanges = remainingChanges;
+    if (this.csvNewFiles.some((newFile) => newFile.name === file)) {
+      this.csvNewFiles = this.csvNewFiles.filter((newFile) => newFile.name !== file);
+    } else if (this.csvText !== null) {
+      this.csvDeletedFiles = [...this.csvDeletedFiles, file];
+    }
+    this.folderFiles = Object.keys(this.folderContents).sort();
+    this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
+  }
+
+  /** Cambia el contenido de un fichero en todos los sitios (mapa, carpeta/CSV, cambios sin guardar). */
+  /** Guarda el estado actual de los ficheros para poder deshacer el cambio que viene. Máximo 50 pasos. */
+  private pushUndo(label: string): void {
+    // Solo con carpeta o CSV: con la carga por URL los ficheros no se guardan aquí y no hay qué restaurar.
+    if (this.source !== 'folder') {
+      return;
+    }
+    this.undoSteps = [
+      ...this.undoSteps.slice(-49),
+      {
+        label,
+        folderContents: { ...this.folderContents },
+        csvChanges: { ...this.csvChanges },
+        csvNewFiles: [...this.csvNewFiles],
+        csvDeletedFiles: [...this.csvDeletedFiles],
+      },
+    ];
+  }
+
+  private applyContentChange(file: string, value: unknown): void {
+    if (this.selected?.file === file) {
+      this.selected.content = value;
+    }
+    // El mismo fichero puede salir en varios sitios del mapa: todos muestran el contenido nuevo.
+    this.replaceContent(file, value);
+    if (this.source === 'folder' && file in this.folderContents) {
+      this.folderContents[file] = value;
+    }
+    if (this.csvText !== null) {
+      this.csvChanges = { ...this.csvChanges, [file]: value };
+      this.desktop?.setCsvDirty(true);
+    }
+    if (this.selected) {
+      this.selected = { ...this.selected };
+    }
+    // Con una carpeta o un CSV se vuelve a construir el mapa al momento, para que se vean las referencias
+    // que se hayan añadido o quitado al editar; después se vuelve a seleccionar y centrar este fichero.
+    if (this.source === 'folder') {
+      this.refocusFile = file;
+      this.reload();
+    }
+    this.lastAction =
+      this.csvText !== null
+        ? `edit → ${file} (sin guardar: Archivo → Guardar CSV o Ctrl/⌘ + S)`
+        : `edit → ${file} (cambiado en memoria)`;
+    console.log('[json-map demo] JSON editado', file, value);
   }
 
   /**
@@ -717,13 +1109,129 @@ export class AppComponent implements OnInit {
     this.selected = null;
   }
 
+  /** Carga un CSV: sus ficheros pasan a ser la carpeta y se muestran todos con la raíz "#". */
+  private loadCsvText(text: string, name: string, path: string | null): void {
+    const contents = csvToDocuments(text, this.documentNameKey, this.documentValueKey);
+    if (Object.keys(contents).length === 0) {
+      this.setError(new Error(`El CSV ${name} no tiene ficheros que se puedan leer (mira la consola).`));
+      return;
+    }
+    this.csvText = text;
+    this.csvName = name;
+    this.csvPath = path;
+    this.csvChanges = {};
+    this.csvNewFiles = [];
+    this.csvDeletedFiles = [];
+    this.undoSteps = [];
+    this.desktop?.setCsvDirty(false);
+    this.folderContents = contents;
+    this.folderFiles = Object.keys(contents).sort();
+    this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
+    this.rootFile = this.folderFiles.includes(this.rootFile) ? this.rootFile : this.folderFiles[0];
+    this.source = 'folder';
+    this.loadAll();
+  }
+
+  /** El CSV con los cambios escritos y los ficheros nuevos al final, sin tocar nada más (ver updateCsvText). */
+  private buildCsvText(): string {
+    const newFileNames = new Set(this.csvNewFiles.map((newFile) => newFile.name));
+    const changesToExisting = Object.fromEntries(
+      Object.entries(this.csvChanges).filter(([fileName]) => !newFileNames.has(fileName)),
+    );
+    return updateCsvText(
+      this.csvText ?? '',
+      changesToExisting,
+      this.folderContents,
+      this.documentNameKey,
+      this.documentValueKey,
+      this.csvNewFiles,
+      this.csvDeletedFiles,
+    );
+  }
+
+  /** Comprueba el formulario Nuevo fichero. Devuelve el error, o null si está bien. */
+  private validateNewFile(newFile: DemoNewCsvFile): string | null {
+    if (!newFile.name) {
+      return 'Escribe el nombre del fichero.';
+    }
+    if (/[;\r\n<>]/.test(newFile.name) || /\s/.test(newFile.name)) {
+      return 'El nombre no puede tener espacios, punto y coma, saltos de línea ni < >.';
+    }
+    if (newFile.name in this.folderContents) {
+      return `Ya existe un fichero llamado ${newFile.name}.`;
+    }
+    if (!newFile.module || !newFile.section || /[;\r\n]/.test(newFile.module + newFile.section)) {
+      return 'Indica el módulo y la sección, sin punto y coma.';
+    }
+    if (/<\/?descProp>/i.test(newFile.description)) {
+      return 'La descripción no puede contener la etiqueta <descProp>.';
+    }
+    return null;
+  }
+
+  private afterCsvSaved(text: string, name: string, path: string | null): void {
+    const count = this.csvChangeCount;
+    this.csvText = text;
+    this.csvName = name;
+    this.csvPath = path;
+    this.csvChanges = {};
+    this.csvNewFiles = [];
+    this.csvDeletedFiles = [];
+    this.desktop?.setCsvDirty(false);
+    this.lastAction = `CSV guardado: ${name} (${count} fichero${count === 1 ? '' : 's'} cambiado${count === 1 ? '' : 's'})`;
+  }
+
+  /** Si hay cambios sin guardar, pregunta antes de perderlos. */
+  private confirmDiscardCsvChanges(): boolean {
+    return this.csvChangeCount === 0 || window.confirm(`Hay ${this.csvChangeCount} fichero(s) editados sin guardar en ${this.csvName}. ¿Descartar los cambios?`);
+  }
+
+  private clearCsv(): void {
+    this.csvText = null;
+    this.csvName = '';
+    this.csvPath = null;
+    this.csvChanges = {};
+    this.csvNewFiles = [];
+    this.csvDeletedFiles = [];
+    this.undoSteps = [];
+    this.desktop?.setCsvDirty(false);
+  }
+
+  /** Pone el contenido nuevo en todos los items del árbol completo que son ese fichero. */
+  private replaceContent(file: string, content: unknown): void {
+    const walk = (node: JmNode): void => {
+      if (node.file === file && !node.internal) {
+        node.content = content;
+      }
+      node.children.forEach(walk);
+    };
+    if (this.fullTree) {
+      walk(this.fullTree);
+    }
+  }
+
   private setTree(tree: JmNode): void {
     this.fullTree = tree;
+    const refocusFile = this.refocusFile;
+    this.refocusFile = null;
     // Con una carpeta o un CSV se conocen todos los nombres, así que se busca el más parecido a cada uno.
     this.usageByFile = countUsages(tree);
     this.brokenRefs = findBrokenReferences(tree, this.source === 'folder' ? this.folderFiles : []);
     this.applyIsolatedFilter();
     this.loading = false;
+    if (refocusFile) {
+      this.refocus(refocusFile);
+    }
+  }
+
+  /** Selecciona en el árbol nuevo el primer item que es ese fichero y lo centra (tras el centrado de la carga). */
+  private refocus(file: string): void {
+    const found = this.tree ? findByFile(this.tree, file) : null;
+    if (!found) {
+      return;
+    }
+    this.selected = found;
+    setTimeout(() => this.map?.focusNode(found.id), 50);
   }
 
   /**
@@ -811,4 +1319,58 @@ function countUsages(root: JmNode): Map<string, number> {
   };
   walk(root);
   return usageByFile;
+}
+
+/** Descarga un texto como fichero (navegador). */
+function downloadText(text: string, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Primer item del árbol (en orden) que es ese fichero, o null. */
+function findByFile(node: JmNode, file: string): JmNode | null {
+  if (node.file === file && !node.virtual) {
+    return node;
+  }
+  for (const child of node.children) {
+    const found = findByFile(child, file);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Devuelve el JSON con el valor de un JSON Pointer (`#/a/b/0`) sustituido. Cambia el objeto que recibe
+ * (pásale una copia). La raíz (`#` o `#/`) no se puede sustituir y se devuelve tal cual.
+ */
+function setAtPointer(json: unknown, pointer: string, newValue: unknown): unknown {
+  const segments = pointer
+    .replace(/^#\/?/, '')
+    .split('/')
+    .filter((segment) => segment !== '')
+    .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+  if (segments.length === 0) {
+    return json;
+  }
+  let container = json as Record<string, unknown>;
+  for (const segment of segments.slice(0, -1)) {
+    container = container[segment] as Record<string, unknown>;
+  }
+  container[segments[segments.length - 1]] = newValue;
+  return json;
+}
+
+/** Claves de un JSON Pointer (`#/a/b/0` → `['a', 'b', '0']`). */
+function pointerSegments(pointer: string): string[] {
+  return pointer
+    .replace(/^#\/?/, '')
+    .split('/')
+    .filter((segment) => segment !== '')
+    .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 }

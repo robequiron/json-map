@@ -1,0 +1,45 @@
+/** Fichero JSON creado en la app (Herramientas → Nuevo fichero…) que aún no está en el CSV. */
+export interface DemoNewCsvFile {
+  /** Nombre del fichero (COD_PROP). Ej.: `ohhda.widget.nuevo.config.json`. */
+  name: string;
+  /** Descripción (DESC_PROP, entre <descProp> y </descProp>). */
+  description: string;
+  /** Módulo (MODULE_CODE). Ej.: `OHHDA`. */
+  module: string;
+  /** Sección (SECTION_CODE). Ej.: `GENERAL`. */
+  section: string;
+}
+
+/** Módulo y sección que se proponen para un fichero nuevo: los más usados en el CSV abierto. */
+export interface DemoCsvDefaults {
+  module: string;
+  section: string;
+  /** True si salen de las filas del CSV; false si el CSV no tiene filas property y son los de reserva. */
+  detected: boolean;
+}
+
+/** Bloque que se va a sacar a un fichero nuevo con la acción "Sacar a fichero nuevo" del visor. */
+export interface DemoExtractTarget {
+  /** Fichero padre, donde está el bloque. */
+  file: string;
+  /** Puntero del bloque en el padre: `#/extraInputComponent`. */
+  pointer: string;
+  /** Nombre de la propiedad (null si es un elemento de un array). */
+  key: string | null;
+  /** Contenido del bloque, que pasa al fichero nuevo. */
+  value: unknown;
+}
+
+/** Estado de los ficheros antes de un cambio, para Deshacer. */
+export interface DemoUndoStep {
+  /** Qué se hizo (para el menú y el aviso): "Editar widget.config.json", "Sacar bloque a …". */
+  label: string;
+  /** Contenido de todos los ficheros antes del cambio. */
+  folderContents: Record<string, unknown>;
+  /** Cambios sin guardar antes del cambio. */
+  csvChanges: Record<string, unknown>;
+  /** Ficheros nuevos sin guardar antes del cambio. */
+  csvNewFiles: DemoNewCsvFile[];
+  /** Ficheros que se iban a quitar del CSV antes del cambio. */
+  csvDeletedFiles: string[];
+}

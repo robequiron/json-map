@@ -1,3 +1,5 @@
+import { DemoCsvDefaults, DemoNewCsvFile } from './models/csv-file.model';
+
 /**
  * Importación de la configuración del servidor desde CSV.
  *
@@ -123,4 +125,92 @@ export function serverCsvToDocuments(text: string): Record<string, unknown> {
     }
   }
   return documents;
+}
+
+/**
+ * Devuelve el CSV con los ficheros cambiados ya escritos, para guardarlo. Todo lo demás se queda igual,
+ * carácter a carácter: las filas module y section, las descripciones, el orden y los ficheros sin tocar.
+ *
+ * - CSV del servidor: las filas property de `deletedFiles` se quitan; los ficheros nuevos se añaden al final;
+ *   en cada fila property cuyo COD_PROP está en `changes`, solo se sustituye lo que hay
+ *   entre <valueProp> y </valueProp>. Un JSON se escribe en una sola línea, como en el original.
+ * - CSV genérico: se vuelve a escribir entero (cabecera `nameKey`,`valueKey` y una fila por fichero).
+ *
+ * `documents` son todos los ficheros (hacen falta para el formato genérico).
+ */
+export function updateCsvText(
+  originalText: string,
+  changes: Record<string, unknown>,
+  documents: Record<string, unknown>,
+  nameKey: string,
+  valueKey: string,
+  newFiles: DemoNewCsvFile[] = [],
+  deletedFiles: string[] = [],
+): string {
+  if (!/^TYPE_PROPERTY;/m.test(originalText)) {
+    return documentsToCsv(documents, nameKey, valueKey);
+  }
+  const deleted = new Set(deletedFiles);
+  // Marca que se pone en lugar de una fila borrada; después se quita con su salto de línea.
+  const deletedRowMark = '\u0000JM_DELETED_ROW\u0000';
+  const updatedText = originalText.replace(SERVER_PROPERTY_ROW, (row: string, ...groups: string[]) => {
+    const file = groups[3].trim();
+    if (deleted.has(file)) {
+      return deletedRowMark;
+    }
+    if (!(file in changes)) {
+      return row;
+    }
+    const newValue = changes[file];
+    const valueText = typeof newValue === 'string' ? newValue : JSON.stringify(newValue);
+    const valueStart = row.lastIndexOf('<valueProp>') + '<valueProp>'.length;
+    const valueEnd = row.lastIndexOf('</valueProp>');
+    return row.slice(0, valueStart) + valueText + row.slice(valueEnd);
+  });
+  const withoutDeleted = updatedText.replace(new RegExp(`${deletedRowMark}(\r?\n)?`, 'g'), '');
+  return appendPropertyRows(withoutDeleted, newFiles, documents);
+}
+
+/**
+ * Añade al final del CSV del servidor una fila property por cada fichero nuevo, con el mismo formato que
+ * las demás: `property;MÓDULO;SECCIÓN;JSON;nombre;<descProp>…</descProp>;<valueProp>…</valueProp>;`.
+ * Usa el mismo salto de línea que el fichero.
+ */
+function appendPropertyRows(text: string, newFiles: DemoNewCsvFile[], documents: Record<string, unknown>): string {
+  if (newFiles.length === 0) {
+    return text;
+  }
+  const lineBreak = text.includes('\r\n') ? '\r\n' : '\n';
+  const rows = newFiles.map((newFile) => {
+    const content = documents[newFile.name] ?? {};
+    const valueText = typeof content === 'string' ? content : JSON.stringify(content);
+    const description = newFile.description.replace(/[\r\n]+/g, ' ');
+    return (
+      `property;${newFile.module};${newFile.section};JSON;${newFile.name};` +
+      `<descProp>${description}</descProp>;<valueProp>${valueText}</valueProp>;`
+    );
+  });
+  const base = text.endsWith(lineBreak) || text === '' ? text : text + lineBreak;
+  return base + rows.join(lineBreak) + lineBreak;
+}
+
+/** Módulo y sección más usados en las filas property del CSV del servidor (OHHDA / GENERAL si no hay). */
+export function serverCsvDefaults(text: string): DemoCsvDefaults {
+  const countByPair = new Map<string, number>();
+  for (const match of text.matchAll(SERVER_PROPERTY_ROW)) {
+    const pair = `${match[1]};${match[2]}`;
+    countByPair.set(pair, (countByPair.get(pair) ?? 0) + 1);
+  }
+  const [mostUsed] = [...countByPair.entries()].sort((first, second) => second[1] - first[1]);
+  const [module, section] = (mostUsed?.[0] ?? 'OHHDA;GENERAL').split(';');
+  return { module, section, detected: !!mostUsed };
+}
+
+/** Escribe un CSV genérico: cabecera y una fila por fichero, con el JSON entre comillas (RFC 4180). */
+function documentsToCsv(documents: Record<string, unknown>, nameKey: string, valueKey: string): string {
+  const quote = (cellText: string): string => `"${cellText.replace(/"/g, '""')}"`;
+  const rows = Object.entries(documents).map(
+    ([file, content]) => `${quote(file)},${quote(typeof content === 'string' ? content : JSON.stringify(content))}`,
+  );
+  return [`${nameKey},${valueKey}`, ...rows].join('\r\n') + '\r\n';
 }

@@ -29,6 +29,8 @@ import {
 /** Movimiento mínimo (px) para que un arrastre no cuente como clic. */
 const DRAG_THRESHOLD = 3;
 const ZOOM_STEP = 1.1;
+/** Paso de los botones de zoom (+ y −): más grande que el de la rueda. */
+const ZOOM_BUTTON_STEP = 1.25;
 /** Separación entre los centros de los botones de acción, en px. */
 const ACTION_SPACING = 26;
 /** Máximo de acciones por item. Si se configuran más, se usan las primeras y se avisa en la consola. */
@@ -92,6 +94,13 @@ export class JsonMapComponent implements OnChanges {
    * quede debajo del buscador o fuera de la vista. Con false, el mapa empieza arriba a la izquierda.
    */
   @Input() centerOnLoad = true;
+  /** Muestra arriba a la izquierda los botones de zoom (− y +) con el porcentaje actual. */
+  @Input() zoomControls = true;
+  /**
+   * Barra de desplazamiento vertical en el borde izquierdo: un círculo que se arrastra para subir o bajar
+   * por el mapa. Solo sale cuando el mapa es más alto que la vista.
+   */
+  @Input() verticalScroll = true;
 
   /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
   @Output() readonly nodeSelect = new EventEmitter<JmNode>();
@@ -113,6 +122,12 @@ export class JsonMapComponent implements OnChanges {
   searchText = '';
   /** Caja de búsqueda abierta. Cerrada, solo se ve el icono de la lupa. */
   searchOpen = false;
+  /** True mientras se arrastra el círculo de la barra vertical. */
+  verticalScrollDragging = false;
+  /** Marcas de la barra vertical, en % de su alto. */
+  readonly verticalScrollTicks = [0, 25, 50, 75, 100];
+  /** Carril de la barra vertical, para saber dónde se ha pulsado. */
+  @ViewChild('verticalScrollTrack') verticalScrollTrack?: ElementRef<HTMLElement>;
   /** Campo de texto del buscador, para darle el foco al abrirlo. */
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
   /** Ids de los items cuyo nombre de fichero contiene el texto buscado, en orden del árbol. */
@@ -458,6 +473,81 @@ export class JsonMapComponent implements OnChanges {
     return Math.max(item.width, count * ACTION_SPACING);
   }
 
+  /** La barra vertical solo hace falta si el mapa, con el zoom actual, es más alto que la vista. */
+  get showVerticalScroll(): boolean {
+    return !!this.layout && this.layout.height * this.scale > this.host.nativeElement.clientHeight + 1;
+  }
+
+  /** Posición del círculo, de 0 (arriba del mapa) a 1 (abajo): dónde cae el centro de la vista. */
+  get verticalScrollRatio(): number {
+    if (!this.layout || this.layout.height === 0) {
+      return 0;
+    }
+    const viewCenterY = (this.host.nativeElement.clientHeight / 2 - this.translateY) / this.scale;
+    return Math.min(1, Math.max(0, viewCenterY / this.layout.height));
+  }
+
+  /** Pulsar el círculo o el carril: empieza a arrastrar y lleva la vista a ese punto. */
+  onVerticalScrollStart(event: MouseEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.verticalScrollDragging = true;
+    this.scrollVerticallyTo(event.clientY);
+  }
+
+  @HostListener('window:mousemove', ['$event'])
+  onVerticalScrollMove(event: MouseEvent): void {
+    if (this.verticalScrollDragging) {
+      this.scrollVerticallyTo(event.clientY);
+    }
+  }
+
+  @HostListener('window:mouseup')
+  onVerticalScrollEnd(): void {
+    if (this.verticalScrollDragging) {
+      this.verticalScrollDragging = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  /** Si el zoom está activado en config.zoom (para mostrar los botones). */
+  get zoomEnabled(): boolean {
+    return this.resolved.zoom.enabled;
+  }
+
+  /** True en el zoom mínimo de config.zoom (el botón − se desactiva). */
+  get atMinZoom(): boolean {
+    return this.scale <= this.resolved.zoom.min;
+  }
+
+  /** True en el zoom máximo de config.zoom (el botón + se desactiva). */
+  get atMaxZoom(): boolean {
+    return this.scale >= this.resolved.zoom.max;
+  }
+
+  /** Zoom en porcentaje entero, para mostrarlo: 100 = tamaño real. */
+  get zoomPercent(): number {
+    return Math.round(this.scale * 100);
+  }
+
+  /** Botón +: acerca, manteniendo fijo el centro de la vista. */
+  zoomIn(): void {
+    this.zoomAroundCenter(this.scale * ZOOM_BUTTON_STEP);
+  }
+
+  /** Botón −: aleja, manteniendo fijo el centro de la vista. */
+  zoomOut(): void {
+    this.zoomAroundCenter(this.scale / ZOOM_BUTTON_STEP);
+  }
+
+  /** Clic en el porcentaje: vuelve al 100 %, manteniendo fijo el centro de la vista. */
+  zoomReset(): void {
+    this.zoomAroundCenter(1);
+  }
+
   onWheel(event: WheelEvent): void {
     if (!this.resolved.zoom.enabled) {
       return;
@@ -472,6 +562,32 @@ export class JsonMapComponent implements OnChanges {
     this.translateX = px - (px - this.translateX) * (next / this.scale);
     this.translateY = py - (py - this.translateY) * (next / this.scale);
     this.scale = next;
+  }
+
+  /** Mueve la vista en vertical para que su centro quede a la altura del mapa que marca el ratón en el carril. */
+  private scrollVerticallyTo(clientY: number): void {
+    const track = this.verticalScrollTrack?.nativeElement;
+    if (!track || !this.layout) {
+      return;
+    }
+    const trackRect = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientY - trackRect.top) / trackRect.height));
+    const mapCenterY = ratio * this.layout.height;
+    this.translateY = this.host.nativeElement.clientHeight / 2 - mapCenterY * this.scale;
+    this.cdr.markForCheck();
+  }
+
+  /** Cambia el zoom (dentro de los límites de config.zoom) sin mover el punto del centro de la vista. */
+  private zoomAroundCenter(requestedScale: number): void {
+    const { min, max } = this.resolved.zoom;
+    const nextScale = Math.min(max, Math.max(min, requestedScale));
+    const rect = this.host.nativeElement.getBoundingClientRect();
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    this.translateX = centerX - (centerX - this.translateX) * (nextScale / this.scale);
+    this.translateY = centerY - (centerY - this.translateY) * (nextScale / this.scale);
+    this.scale = nextScale;
+    this.cdr.markForCheck();
   }
 
   onPanStart(event: MouseEvent): void {

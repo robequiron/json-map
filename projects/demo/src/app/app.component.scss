@@ -223,6 +223,14 @@ pre {
   padding: 24px;
   background: rgb(15 23 42 / 0.5);
 
+  // Diálogo pequeño (Nuevo fichero), centrado, en lugar de pantalla completa.
+  &__panel--small {
+    flex: 0 1 560px;
+    align-self: center;
+    margin: 0 auto;
+    max-height: 100%;
+  }
+
   &__panel {
     display: flex;
     flex-direction: column;
@@ -344,5 +352,75 @@ pre {
 
   .pi {
     font-size: 11px;
+  }
+}
+
+// Panel derecho: fichero editado que aún no se ha guardado en el CSV.
+.unsaved {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+// Herramientas → Nuevo fichero.
+.new-file {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 20px;
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    font-size: 13px;
+
+    input,
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    textarea {
+      font: inherit;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      resize: vertical;
+    }
+
+    input[readonly] {
+      color: #64748b;
+      background: #f1f5f9;
+      cursor: not-allowed;
+    }
+  }
+
+  &__row {
+    display: flex;
+    gap: 12px;
+
+    .new-file__field {
+      flex: 1;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
+// Botón principal (azul primario del tema, el mismo que PrimeNG).
+.button-primary {
+  color: #fff;
+  background: var(--primary-color, #3b82f6);
+  border-color: var(--primary-color, #3b82f6);
+
+  &:hover {
+    filter: brightness(0.92);
   }
 }

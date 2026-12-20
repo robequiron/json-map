@@ -45,11 +45,12 @@ En la demo:
 - **baseUrl y Raíz:** de dónde carga los JSON. Por defecto, los de ejemplo de `projects/demo/src/assets/config/`. Si pones la URL de tu servidor, se cargan de ahí, siempre que el servidor lo permita (CORS). Con una carpeta o un CSV cargado, **Volver al ejemplo** restaura la `baseUrl` y la raíz del ejemplo.
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
-  - **Archivo:** Abrir carpeta de JSON…, Importar CSV…, Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Importar CSV), vuelve a `#`, no a un fichero suelto.
+  - **Archivo:** Abrir carpeta de JSON…, Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
   - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
+  - **Editar:** Deshacer (Ctrl/⌘ + Z).
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
-  - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Importar CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
+  - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Abrir CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
   - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
@@ -165,6 +166,8 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
 | Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
 | Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, o al cambiar `layout.initialExpandDepth` en `config` (p. ej. Ver → Desplegar N niveles), centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
+| Input | `zoomControls` | `boolean` | Botones de zoom arriba a la izquierda: − (alejar), el porcentaje actual (clic: vuelve al 100 %) y + (acercar). Respetan `zoom.min`/`zoom.max` y se ocultan con `zoom.enabled: false`. Por defecto `true` |
+| Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima; el círculo es como los demás botones del mapa (casita, zoom). Solo sale si el mapa es más alto que la vista. Por defecto `true` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
@@ -354,7 +357,60 @@ En la demo, el botón **Todos (#)** usa `assets/documents.json` (una respuesta d
 
 ### Importar la configuración desde CSV
 
-En la demo, **Archivo → Importar CSV…** lee un CSV del ordenador (no sale del navegador) y muestra todos sus ficheros con la raíz `#`, igual que **Todos los JSON (#)**. El código está en `projects/demo/src/app/csv-import.ts` y acepta dos formatos.
+En la demo, **Archivo → Abrir CSV…** lee un CSV del ordenador (no sale del navegador) y muestra todos sus ficheros con la raíz `#`, igual que **Todos los JSON (#)**. El código está en `projects/demo/src/app/csv-import.ts` y acepta dos formatos.
+
+**Editar y guardar el CSV, como un documento.** Lo que editas en un JSON (acción Editar, Ctrl/⌘ + Enter) se aplica en todos los sitios del mapa donde sale ese fichero, y el panel lo marca como **● sin guardar**. Con una carpeta o un CSV, el mapa **se vuelve a construir al aplicar el cambio**: si al editar añades o quitas una referencia (p. ej. un `"prop:otro.json"`), el hijo aparece o desaparece al momento, y el fichero editado vuelve a quedar seleccionado y centrado. (Con la carga por URL el cambio sigue siendo solo en memoria y no reconstruye el mapa.) **Archivo → Guardar CSV** (o Ctrl/⌘ + S) lo escribe en el CSV:
+
+- En la app de escritorio, el CSV se abre con el diálogo del sistema y **Guardar sobrescribe ese mismo fichero**. **Guardar CSV como…** pregunta dónde. Al cerrar la ventana con cambios sin guardar, pregunta antes.
+- En el navegador no se puede escribir en el disco: Guardar descarga el CSV con el mismo nombre, y al cerrar la pestaña con cambios avisa.
+- **Solo cambia lo editado.** Los ficheros quitados pierden su fila y los nuevos se añaden al final. En el CSV del servidor se sustituye únicamente lo que hay entre `<valueProp>` y `</valueProp>` de los ficheros editados; las filas `module` y `section`, las descripciones, el orden y el resto de filas quedan igual, carácter a carácter. El JSON editado se escribe en una sola línea y sin espacios (`JSON.stringify`), así que esa fila cambia también en el formato aunque solo hayas tocado un valor. Guardar sin cambios deja el fichero idéntico.
+- Con el CSV genérico (`prop`,`value`) el fichero se vuelve a escribir entero.
+
+**Crear ficheros nuevos en el CSV.** Con un CSV abierto, **Herramientas → Nuevo fichero…** pide el nombre (COD_PROP), la descripción y el módulo y la sección (se proponen los más usados en el CSV, p. ej. `OHHDA` / `GENERAL`). El fichero empieza vacío (`{}`), se abre para editarlo y sale en `#` como aislado hasta que otro lo nombre. Al guardar se añade al final del CSV como una fila más, con la misma estructura que las del servidor, para que el servidor la pueda importar:
+
+```csv
+property;OHHDA;GENERAL;JSON;ohhda.widget.nuevo.config.json;<descProp>Json que define el widget nuevo</descProp>;<valueProp>{"elementsPerPage":5}</valueProp>;
+```
+
+El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `ohhda.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:ohhda.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
+
+**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. En una línea que no apunta a ningún fichero, o en una herencia (`$$extends`), no hace nada y lo dice en el panel. Se puede deshacer.
+
+```json
+// Antes, en widget.config.condition.json
+{ "extraInputComponent": "prop:widget.config.condition.extraInputComponent.json" }
+
+// Después (y widget.config.condition.extraInputComponent.json fuera del CSV, si nadie más lo usaba)
+{ "extraInputComponent": { "idWidget": "Condition" } }
+```
+
+Mapa: desaparece la arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
+
+**Deshacer.** Con una carpeta o un CSV abierto, **Editar → Deshacer** (o Ctrl/⌘ + Z fuera de un campo de texto) vuelve los ficheros a como estaban antes del último cambio: una edición, un fichero nuevo o un bloque sacado a otro fichero (deshace las dos partes a la vez). Se puede repetir hasta 50 pasos, también después de guardar (entonces los ficheros vuelven a quedar sin guardar). Al abrir otro CSV, una carpeta o el ejemplo, la lista de pasos se vacía.
+
+**Sacar un bloque a un fichero nuevo.** Con un CSV abierto, en el visor del panel y en la vista de lectura, al pasar el ratón por la línea de un objeto o un array aparece, junto a Copiar valor y Copiar ruta, el botón **Sacar a fichero nuevo** (acción de línea de `@robequiron/json-viewer` 1.2). Al pulsarlo:
+
+1. Copia el bloque al portapapeles, como Copiar valor.
+2. Pide el nombre del fichero nuevo (propone `padre.propiedad.json`), la descripción, el módulo y la sección.
+3. Crea el fichero en el CSV con el contenido del bloque y, en el fichero padre, sustituye el bloque por `"prop:fichero-nuevo.json"`.
+4. Reconstruye el mapa: el fichero nuevo cuelga del padre. Los dos quedan **sin guardar** hasta Ctrl/⌘ + S.
+
+Ejemplo, en `widget.config.condition.json`:
+
+```json
+// Antes
+{ "name": "summary-widget", "extraInputComponent": { "idWidget": "Condition" } }
+
+// Después, en widget.config.condition.json
+{ "name": "summary-widget", "extraInputComponent": "prop:widget.config.condition.extraInputComponent.json" }
+
+// Fichero nuevo widget.config.condition.extraInputComponent.json
+{ "idWidget": "Condition" }
+```
+
+Mapa: arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json`, campo `extraInputComponent`, regla `prop-value`, cardinalidad 1.
+
+La función es `updateCsvText(textoOriginal, cambios, documentos, nameKey, valueKey)` (con los ficheros nuevos como último parámetro), en `csv-import.ts`. Comprobado con un CSV del servidor de 671 ficheros: al cambiar un valor de un fichero, solo cambia esa línea.
 
 #### 1. CSV del servidor
 

@@ -338,3 +338,132 @@
   font-size: 12px;
   color: var(--jm-label-color);
 }
+
+// Zoom arriba a la izquierda: − 100 % +
+.jm-zoom {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  overflow: hidden;
+  background: var(--jm-node-background);
+  border: var(--jm-border-width) solid var(--jm-node-border);
+  border-radius: var(--jm-node-radius);
+
+  button {
+    height: 100%;
+    padding: 0;
+    color: var(--jm-node-text);
+    cursor: pointer;
+    background: none;
+    border: 0;
+
+    &:hover:not(:disabled) {
+      color: var(--jm-action-hover-icon);
+      background: var(--jm-action-hover-background);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
+  &__btn {
+    width: 30px;
+
+    .pi {
+      font-size: 11px;
+    }
+  }
+
+  &__value {
+    min-width: 52px;
+    font-family: var(--jm-font-family);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    border-right: var(--jm-border-width) solid var(--jm-node-border) !important;
+    border-left: var(--jm-border-width) solid var(--jm-node-border) !important;
+  }
+}
+
+// Desplazamiento vertical: carril fino en el borde izquierdo, entre el zoom y la casita, con un círculo
+// que se arrastra. La línea y las marcas usan el color de las líneas del mapa, al 30 % de opacidad salvo con
+// el ratón encima. El círculo es como los demás botones (casita, zoom): fondo y borde de los items.
+.jm-vscroll {
+  position: absolute;
+  top: 60px;
+  bottom: 60px;
+  left: 18px;
+  z-index: 1;
+  width: 24px;
+  margin-left: -12px;
+
+  &__track {
+    position: absolute;
+    inset: 10px 0;
+    cursor: pointer;
+  }
+
+  &__line,
+  &__tick {
+    position: absolute;
+    left: 50%;
+    background: var(--jm-line-color);
+    opacity: 0.3;
+    transition: opacity 0.15s;
+  }
+
+  &__line {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    transform: translateX(-50%);
+  }
+
+  &__tick {
+    width: 7px;
+    height: 1px;
+  }
+
+  &:hover &__line,
+  &:hover &__tick,
+  &--active &__line,
+  &--active &__tick {
+    opacity: 1;
+  }
+
+  &__knob {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    color: var(--jm-node-text);
+    cursor: grab;
+    background: var(--jm-node-background);
+    border: var(--jm-border-width) solid var(--jm-node-border);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+
+    .pi {
+      font-size: 10px;
+    }
+
+    &:hover {
+      color: var(--jm-action-hover-icon);
+      background: var(--jm-action-hover-background);
+    }
+  }
+
+  &--active &__knob {
+    cursor: grabbing;
+    color: var(--jm-action-hover-icon);
+    background: var(--jm-action-hover-background);
+  }
+}
