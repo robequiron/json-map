@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { DemoDesktopBridge } from './models/desktop-bridge.model';
 import { csvToDocuments, serverCsvDefaults, updateCsvText } from './csv-import';
-import { DemoExtractTarget, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
+import { DemoExtractTarget, DemoFileUsage, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmBrokenReference,
@@ -17,10 +17,12 @@ import {
   compileRules,
   findReferences,
   composeNode,
+  buildParentsTree,
   findBrokenReferences,
   reportToHtml,
 } from '@robequiron/json-map';
 import { JsonViewerComponent, JvLineAction, JvLineActionEvent } from '@robequiron/json-viewer';
+import { ConfirmationService } from 'primeng/api';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
 import { DemoMenu, DemoMenuItem } from './models/demo-menu.model';
@@ -108,7 +110,7 @@ export class AppComponent implements OnInit {
    * Cuántas veces aparece cada fichero en el árbol completo, como hijo de otro (panel derecho →
    * Repeticiones). Se calcula una vez al cargar el árbol.
    */
-  usageByFile = new Map<string, number>();
+  usageByFile = new Map<string, DemoFileUsage>();
   /** Texto del CSV abierto tal como está en disco (o como se guardó por última vez). null sin CSV. */
   csvText: string | null = null;
   /** Nombre del CSV abierto, para mostrarlo y como nombre al guardar. */
@@ -131,6 +133,8 @@ export class AppComponent implements OnInit {
   extractTarget: DemoExtractTarget | null = null;
   /** Pasos que se pueden deshacer (el último, al final). Se vacía al abrir otro CSV, carpeta o ejemplo. */
   undoSteps: DemoUndoStep[] = [];
+  /** Vista inversa (quién usa un fichero): el fichero que se está viendo, o null en la vista normal. */
+  parentsViewFile: string | null = null;
   /**
    * Acción de línea del visor (json-viewer 1.2): en objetos y arrays, copia el bloque, lo lleva a un fichero
    * nuevo del CSV y deja en su sitio `"prop:fichero-nuevo.json"`.
@@ -169,6 +173,8 @@ export class AppComponent implements OnInit {
   private folderContents: Record<string, unknown> = {};
   /** Fichero que hay que volver a seleccionar y centrar cuando llegue el árbol nuevo (tras editarlo). */
   private refocusFile: string | null = null;
+  /** Árbol de la vista normal, guardado mientras se ve la vista inversa, para volver a él. */
+  private normalViewTree: JmNode | null = null;
   private resizeStartX = 0;
   private resizeStartWidth = 0;
 
@@ -177,7 +183,11 @@ export class AppComponent implements OnInit {
   /** Puente con Electron (electron/preload.js). undefined en el navegador. */
   readonly desktop = (window as unknown as { jsonMapDesktop?: DemoDesktopBridge }).jsonMapDesktop;
 
-  constructor(private readonly loader: JsonTreeLoaderService, private readonly http: HttpClient) {}
+  constructor(
+    private readonly loader: JsonTreeLoaderService,
+    private readonly http: HttpClient,
+    private readonly confirmationService: ConfirmationService,
+  ) {}
 
   ngOnInit(): void {
     this.updateConfig();
@@ -685,6 +695,9 @@ export class AppComponent implements OnInit {
         label: 'Ver',
         submenu: [
           { label: 'Expandir todo', click: () => this.expandAll() },
+          ...(this.parentsViewFile
+            ? [{ label: 'Volver a la vista normal', alert: true, click: () => this.closeParentsView() }]
+            : []),
           { label: 'Centrar nodo principal', click: () => this.map?.centerRoot() },
           { label: 'Restablecer vista', click: () => this.resetView() },
           { type: 'separator' },
@@ -932,21 +945,43 @@ export class AppComponent implements OnInit {
       this.lastAction = `${child.file}: no está en el CSV, no se puede traer`;
       return;
     }
-    this.pushUndo(`Traer ${child.file} a ${parent.file}`);
     const updatedParent = setAtPointer(
       structuredClone(this.folderContents[parent.file]),
       event.pointer,
       structuredClone(this.folderContents[child.file]),
     );
     const otherUses = this.countReferencesTo(child.file, { ...this.folderContents, [parent.file]: updatedParent });
+    // Antes de tocar nada, se pide confirmación con el diálogo de PrimeNG (p-confirmDialog).
+    this.confirmationService.confirm({
+      header: 'Traer aquí el contenido',
+      icon: 'pi pi-file-import',
+      message:
+        `En <b>${escapeHtml(parent.file)}</b>, <code>${escapeHtml(event.path)}</code> dejará de apuntar a ` +
+        `<b>${escapeHtml(child.file)}</b> y tendrá su contenido.<br><br>` +
+        (otherUses === 0
+          ? `Nadie más usa <b>${escapeHtml(child.file)}</b>, así que <b>se quitará del CSV</b> al guardar.`
+          : `<b>${escapeHtml(child.file)}</b> se queda en el CSV: lo usa${otherUses === 1 ? ' 1 sitio' : `n ${otherUses} sitios`} más.`) +
+        '<br><br>Se puede deshacer con Editar → Deshacer.',
+      acceptLabel: 'Traer',
+      rejectLabel: 'Cancelar',
+      // Sin acceptIcon/rejectIcon: PrimeNG 15.4 pinta el icono que se le da dos veces (pButton + <i>);
+      // sin ellos usa los suyos (✓ y ✕), una sola vez.
+      defaultFocus: 'reject',
+      accept: () => this.inlineConfirmed(parent.file, child.file, updatedParent, otherUses),
+    });
+  }
+
+  /** Traer el contenido, ya confirmado: guarda el paso para deshacer, quita el hijo si toca y actualiza el padre. */
+  private inlineConfirmed(parentFile: string, childFile: string, updatedParent: unknown, otherUses: number): void {
+    this.pushUndo(`Traer ${childFile} a ${parentFile}`);
     if (otherUses === 0) {
-      this.removeFile(child.file);
+      this.removeFile(childFile);
     }
-    this.applyContentChange(parent.file, updatedParent);
+    this.applyContentChange(parentFile, updatedParent);
     this.lastAction =
       otherUses === 0
-        ? `${child.file} traído a ${parent.file} y quitado del CSV (nadie más lo usaba). Sin guardar: Ctrl/⌘ + S`
-        : `${child.file} traído a ${parent.file}; se queda en el CSV porque lo usan ${otherUses} sitio(s) más. Sin guardar: Ctrl/⌘ + S`;
+        ? `${childFile} traído a ${parentFile} y quitado del CSV (nadie más lo usaba). Sin guardar: Ctrl/⌘ + S`
+        : `${childFile} traído a ${parentFile}; se queda en el CSV porque lo usan ${otherUses} sitio(s) más. Sin guardar: Ctrl/⌘ + S`;
   }
 
   /** Cuántas referencias hay a un fichero en todos los ficheros, con las reglas actuales. */
@@ -1211,6 +1246,9 @@ export class AppComponent implements OnInit {
   }
 
   private setTree(tree: JmNode): void {
+    // Un árbol nuevo (carga, recarga o edición) siempre se ve en la vista normal.
+    this.parentsViewFile = null;
+    this.normalViewTree = null;
     this.fullTree = tree;
     const refocusFile = this.refocusFile;
     this.refocusFile = null;
@@ -1247,6 +1285,11 @@ export class AppComponent implements OnInit {
     setTimeout(() => this.editViewer?.edit());
   }
 
+  /** Texto de Repeticiones para la plantilla. */
+  usageTextOf(file: string): string {
+    return usageText(this.usageByFile.get(file));
+  }
+
   /** Porcentaje entero para la tabla de referencias rotas. */
   percent(value: number | undefined): string {
     return value === undefined ? '' : `${Math.round(value * 100)} %`;
@@ -1255,7 +1298,36 @@ export class AppComponent implements OnInit {
   /** Marca o desmarca Ver → Mostrar ficheros aislados y vuelve a dibujar el mapa. */
   toggleIsolated(): void {
     this.showIsolated = !this.showIsolated;
-    this.applyIsolatedFilter();
+    if (!this.parentsViewFile) {
+      this.applyIsolatedFilter();
+    }
+  }
+
+  /**
+   * Botón junto a "Repeticiones": vista inversa del fichero. El fichero queda como raíz y a su derecha
+   * salen los ficheros que lo usan, y quienes usan a estos, hasta los que no usa nadie.
+   */
+  showParentsView(node: JmNode): void {
+    if (!this.fullTree) {
+      return;
+    }
+    this.normalViewTree = this.tree;
+    this.parentsViewFile = node.file;
+    this.tree = buildParentsTree(this.fullTree, node.file);
+    this.selected = this.tree;
+    this.lastAction = `vista inversa: quién usa ${node.file}`;
+  }
+
+  /** Vuelve de la vista inversa a la vista normal, con el mismo fichero seleccionado y centrado. */
+  closeParentsView(): void {
+    const file = this.parentsViewFile;
+    if (!file) {
+      return;
+    }
+    this.parentsViewFile = null;
+    this.tree = this.normalViewTree ?? this.fullTree;
+    this.normalViewTree = null;
+    this.refocus(file);
   }
 
   /** Cuántos aislados cuelgan de "#" en el árbol cargado (0 si no es la vista "#"). */
@@ -1308,17 +1380,42 @@ function valueAt(json: unknown, segments: (string | number)[]): unknown {
   return current;
 }
 
-/** Cuenta, para cada fichero, cuántas veces cuelga de otro en el árbol (la raíz no cuenta). */
-function countUsages(root: JmNode): Map<string, number> {
-  const usageByFile = new Map<string, number>();
+/**
+ * Para cada fichero: cuántas veces sale en el mapa como hijo de otro (`appearances`) y desde cuántos sitios
+ * distintos se le nombra (`places`: cada fichero padre + ruta cuenta una vez, aunque ese padre salga varias
+ * veces). La raíz virtual "#" no cuenta como padre.
+ */
+function countUsages(root: JmNode): Map<string, DemoFileUsage> {
+  const appearancesByFile = new Map<string, number>();
+  const placesByFile = new Map<string, Set<string>>();
   const walk = (node: JmNode): void => {
     for (const child of node.children) {
-      usageByFile.set(child.file, (usageByFile.get(child.file) ?? 0) + 1);
+      if (!node.virtual && child.reference) {
+        appearancesByFile.set(child.file, (appearancesByFile.get(child.file) ?? 0) + 1);
+        const places = placesByFile.get(child.file) ?? new Set<string>();
+        places.add(`${node.file}@${child.reference.path}`);
+        placesByFile.set(child.file, places);
+      }
       walk(child);
     }
   };
   walk(root);
-  return usageByFile;
+  return new Map(
+    [...appearancesByFile.entries()].map(([file, appearances]) => [
+      file,
+      { appearances, places: placesByFile.get(file)?.size ?? 0 },
+    ]),
+  );
+}
+
+/** Texto de Repeticiones: "10 apariciones en 5 sitios", "1 aparición en 1 sitio"… */
+export function usageText(usage: DemoFileUsage | undefined): string {
+  if (!usage || usage.appearances === 0) {
+    return 'ninguna: no lo usa ningún otro fichero';
+  }
+  const appearances = `${usage.appearances} ${usage.appearances === 1 ? 'aparición' : 'apariciones'}`;
+  const places = `${usage.places} ${usage.places === 1 ? 'sitio' : 'sitios'}`;
+  return `${appearances} en ${places}`;
 }
 
 /** Descarga un texto como fichero (navegador). */
@@ -1373,4 +1470,9 @@ function pointerSegments(pointer: string): string[] {
     .split('/')
     .filter((segment) => segment !== '')
     .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+/** Escapa un texto para meterlo en el mensaje HTML del diálogo de confirmación. */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

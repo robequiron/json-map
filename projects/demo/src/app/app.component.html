@@ -77,7 +77,15 @@
 
 <!-- El panel derecho solo se abre con un item seleccionado; sin él, el mapa ocupa todo el ancho -->
 <main [style.--panel-width]="panelWidth + 'px'" [class.resizing]="resizing" [class.panel-open]="selected">
-  <section class="map">
+  <section class="map" [class.map--parents]="parentsViewFile">
+    <div class="parents-banner" *ngIf="parentsViewFile">
+      <i class="pi pi-sitemap" aria-hidden="true"></i>
+      <span>
+        <strong>Vista inversa</strong> · quién usa <code>{{ parentsViewFile }}</code>. A la derecha de cada fichero
+        están los que lo usan; las líneas dicen con qué propiedad.
+      </span>
+      <button type="button" class="button-primary" (click)="closeParentsView()">Volver a la vista normal</button>
+    </div>
     <div class="error" *ngIf="error">{{ error }}</div>
     <jm-json-map
       [data]="tree"
@@ -124,11 +132,15 @@
         <dd>{{ node.depth }}</dd>
         <dt>Repeticiones</dt>
         <dd>
-          <ng-container [ngSwitch]="usageByFile.get(node.file) ?? 0">
-            <span *ngSwitchCase="0">ninguna: no lo usa ningún otro fichero</span>
-            <span *ngSwitchCase="1">1 vez</span>
-            <span *ngSwitchDefault>{{ usageByFile.get(node.file) }} veces</span>
-          </ng-container>
+          {{ usageTextOf(node.file) }}
+          <button
+            type="button"
+            class="icon-link"
+            *ngIf="(usageByFile.get(node.file)?.places ?? 0) > 0 && !parentsViewFile"
+            title="Ver quién lo usa: vista inversa, desde este fichero hacia sus padres"
+            aria-label="Ver quién lo usa"
+            (click)="showParentsView(node)"
+          ><i class="pi pi-sitemap" aria-hidden="true"></i></button>
         </dd>
         <ng-container *ngIf="node.reference as ref">
           <dt>Propiedad</dt>
@@ -326,3 +338,6 @@
     </div>
   </div>
 </div>
+
+<!-- Diálogo de confirmación de PrimeNG (ConfirmationService), p. ej. para "Traer aquí el contenido" -->
+<p-confirmDialog [style]="{ width: '480px' }"></p-confirmDialog>

@@ -54,7 +54,8 @@ En la demo:
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
   - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
-- **Repeticiones:** en el panel, cuántas veces aparece el fichero seleccionado en el mapa completo como hijo de otro (1 vez, 4 veces…, o ninguna si es una raíz). Se cuenta sobre el árbol entero, aunque estés en "Ver desde aquí" o con los aislados ocultos.
+- **Repeticiones:** en el panel, p. ej. **10 apariciones en 5 sitios**: las veces que el fichero sale en el mapa completo como hijo de otro, y desde cuántos sitios distintos se le nombra (cada fichero padre + ruta cuenta una vez; un mismo padre puede salir varias veces en el mapa). Los sitios coinciden con los padres de la vista inversa. Dice «ninguna» si es una raíz. Se cuenta sobre el árbol entero, aunque estés en "Ver desde aquí" o con los aislados ocultos.
+- **Vista inversa (quién usa un fichero):** junto a **Repeticiones**, el icono de árbol cambia el mapa a una vista especial: el fichero queda como raíz y a su derecha salen los ficheros que lo usan, y quienes usan a estos, hasta los puntos de entrada. Las líneas dicen con qué propiedad lo nombra cada padre. Para que se note que no es la vista normal, el mapa lleva un marco ámbar y un aviso arriba con el botón **Volver a la vista normal** (también en **Ver**); al volver, el fichero queda seleccionado y centrado. Una recarga o una edición vuelven también a la vista normal.
 - **Ir al padre:** en el panel, junto a **Ruta en el padre**, el icono ↗ abre el fichero padre en el panel, lo selecciona y centra en el mapa (`focusNode(id)` de la librería) y marca en el visor la línea que nombra al hijo.
 - **Acciones:** al pasar el ratón por un nodo salen los botones, definidos en `projects/demo/src/assets/node-actions.json`; la última pulsada se ve arriba del panel derecho.
 - **Clic en un nodo:** a la derecha aparece lo que emite `nodeSelect`, con el `content` en [@robequiron/json-viewer](https://www.npmjs.com/package/@robequiron/json-viewer) (buscador, plegado y copiar). La demo usa ese visor, pero la librería json-map no depende de él.
@@ -374,7 +375,7 @@ property;OHHDA;GENERAL;JSON;ohhda.widget.nuevo.config.json;<descProp>Json que de
 
 El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `ohhda.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:ohhda.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
 
-**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. En una línea que no apunta a ningún fichero, o en una herencia (`$$extends`), no hace nada y lo dice en el panel. Se puede deshacer.
+**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero, o en una herencia (`$$extends`), no hace nada y lo dice en el panel. Se puede deshacer.
 
 ```json
 // Antes, en widget.config.condition.json
@@ -470,6 +471,29 @@ const rotas = findBrokenReferences(tree, Object.keys(documentos));
 ```
 
 Con `{ "ohconfProp": "a.encounter.json" }` en `raiz.json` y solo `a.encouter.json` disponible, el mapa queda: nodos `raiz.json` y `a.encounter.json` (en error); arista `raiz.json → a.encounter.json`, campo `ohconfProp`, cardinalidad 1. El parecido es una pista, no una relación: la librería no enlaza `a.encouter.json` por su cuenta.
+
+### Quién usa un fichero (`buildParentsTree`)
+
+`buildParentsTree(árbol, fichero)` construye el árbol "al revés" a partir de un árbol ya cargado (normal o el bosque `#`): la raíz es el fichero y sus hijos son los ficheros que lo usan, con `reference` = la propiedad del padre que lo nombra. Un fichero que ya está en la misma rama sale como `cycle`. El resultado se pasa a `[data]` como cualquier árbol.
+
+```ts
+import { buildParentsTree } from '@robequiron/json-map';
+
+this.tree = buildParentsTree(this.fullTree, 'ohhda.sermas.widget.stratification.episode.actions.config.json');
+```
+
+Con el CSV del servidor da:
+
+```text
+ohhda.sermas.widget.stratification.episode.actions.config.json
+  ohhda.sermas.widget.ext.stratification.episode.config.json   ← actionsOhconfProp
+    ohhda.sermas.widget.stratification.risk.config.json        ← ohconfProp
+      ohhda.sermas.widgets.config.json                         ← ohconfProp
+    ohhda.sermas.widget.stratification.episode.config.json     ← ohconfProp
+      ohhda.sermas.widgets.config.json                         ← ohconfProp
+  ohhda.sermas.widget.stratification.episode.config.json       ← actionsOhconfProp
+    ohhda.sermas.widgets.config.json                           ← ohconfProp
+```
 
 ### Exportar a PDF: dibujo e informe (`toSvg`, `buildMapReport`, `reportToHtml`)
 

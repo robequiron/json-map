@@ -424,3 +424,38 @@ pre {
     filter: brightness(0.92);
   }
 }
+
+// Vista inversa (quién usa un fichero): marco ámbar alrededor del mapa y aviso arriba, para que se note
+// que no es la vista normal.
+.map--parents {
+  outline: 3px solid #f59e0b;
+  outline-offset: -3px;
+}
+
+.parents-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 220px);
+  padding: 6px 8px 6px 12px;
+  font-size: 13px;
+  color: #78350f;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  transform: translateX(-50%);
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

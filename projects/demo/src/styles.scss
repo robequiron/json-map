@@ -117,3 +117,94 @@ code {
   display: none;
 }
 
+
+// Diálogo de confirmación de PrimeNG (p-confirmDialog) con el mismo aspecto que el resto de la demo:
+// la misma letra, botones finos como "Cerrar" (borde de 1 px, letra normal) y el principal en azul.
+.p-confirm-dialog {
+  font-family: inherit;
+  font-size: 14px;
+  color: #1e293b;
+
+  .p-dialog-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid #e2e8f0;
+
+    .p-dialog-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  .p-dialog-content {
+    padding: 16px 18px;
+    overflow-x: hidden;
+  }
+
+  .p-confirm-dialog-icon {
+    font-size: 22px;
+    color: #64748b;
+  }
+
+  .p-confirm-dialog-message {
+    margin-left: 14px;
+    line-height: 1.5;
+    // Los nombres de fichero largos se parten en lugar de crear un scroll horizontal.
+    overflow-wrap: anywhere;
+
+    code {
+      font-size: 12px;
+    }
+  }
+
+  .p-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid #e2e8f0;
+
+    .p-button {
+      margin: 0;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 400;
+      color: #1e293b;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      box-shadow: none;
+
+      &:hover {
+        background: #f1f5f9;
+      }
+
+      &:focus-visible {
+        outline: 2px solid rgb(59 130 246 / 0.35);
+        outline-offset: 1px;
+      }
+
+      .p-button-icon,
+      svg {
+        width: 12px;
+        height: 12px;
+        font-size: 12px;
+      }
+
+      .p-button-label {
+        font-weight: 400;
+      }
+    }
+
+    .p-confirm-dialog-accept {
+      color: #fff;
+      background: var(--primary-color, #3b82f6);
+      border-color: var(--primary-color, #3b82f6);
+
+      &:hover {
+        background: var(--primary-color, #3b82f6);
+        filter: brightness(0.92);
+      }
+    }
+  }
+}

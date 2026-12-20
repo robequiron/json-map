@@ -43,3 +43,11 @@ export interface DemoUndoStep {
   /** Ficheros que se iban a quitar del CSV antes del cambio. */
   csvDeletedFiles: string[];
 }
+
+/** Cuántas veces se usa un fichero (panel derecho → Repeticiones). */
+export interface DemoFileUsage {
+  /** Veces que sale en el mapa completo como hijo de otro (un mismo padre puede salir varias veces). */
+  appearances: number;
+  /** Sitios distintos que lo nombran: cada fichero padre + ruta cuenta una vez. */
+  places: number;
+}
