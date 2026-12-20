@@ -487,30 +487,38 @@ export class JsonMapComponent implements OnChanges {
     return Math.min(1, Math.max(0, viewCenterY / this.layout.height));
   }
 
-  /** Pulsar el círculo o el carril: empieza a arrastrar y lleva la vista a ese punto. */
-  onVerticalScrollStart(event: MouseEvent): void {
+  /**
+   * Pulsar el círculo o el carril: empieza a arrastrar y lleva la vista a ese punto. Se captura el puntero
+   * en el carril, así el arrastre sigue aunque el ratón salga de la barra (ratón, trackpad o pantalla táctil).
+   */
+  onVerticalScrollStart(event: PointerEvent): void {
     if (event.button !== 0) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
+    this.verticalScrollTrack?.nativeElement.setPointerCapture(event.pointerId);
     this.verticalScrollDragging = true;
     this.scrollVerticallyTo(event.clientY);
   }
 
-  @HostListener('window:mousemove', ['$event'])
-  onVerticalScrollMove(event: MouseEvent): void {
+  onVerticalScrollMove(event: PointerEvent): void {
     if (this.verticalScrollDragging) {
+      event.preventDefault();
       this.scrollVerticallyTo(event.clientY);
     }
   }
 
-  @HostListener('window:mouseup')
-  onVerticalScrollEnd(): void {
-    if (this.verticalScrollDragging) {
-      this.verticalScrollDragging = false;
-      this.cdr.markForCheck();
+  onVerticalScrollEnd(event: PointerEvent): void {
+    if (!this.verticalScrollDragging) {
+      return;
     }
+    this.verticalScrollDragging = false;
+    const track = this.verticalScrollTrack?.nativeElement;
+    if (track?.hasPointerCapture(event.pointerId)) {
+      track.releasePointerCapture(event.pointerId);
+    }
+    this.cdr.markForCheck();
   }
 
   /** Si el zoom está activado en config.zoom (para mostrar los botones). */

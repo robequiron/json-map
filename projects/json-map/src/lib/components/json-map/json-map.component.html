@@ -171,13 +171,19 @@
   [class.jm-vscroll--active]="verticalScrollDragging"
   title="Arrastra para subir o bajar por el mapa"
 >
-  <div class="jm-vscroll__track" #verticalScrollTrack (mousedown)="onVerticalScrollStart($event)">
+  <div
+    class="jm-vscroll__track"
+    #verticalScrollTrack
+    (pointerdown)="onVerticalScrollStart($event)"
+    (pointermove)="onVerticalScrollMove($event)"
+    (pointerup)="onVerticalScrollEnd($event)"
+    (pointercancel)="onVerticalScrollEnd($event)"
+  >
     <span class="jm-vscroll__line"></span>
     <span class="jm-vscroll__tick" *ngFor="let tick of verticalScrollTicks" [style.top.%]="tick"></span>
     <span
       class="jm-vscroll__knob"
       [style.top.%]="verticalScrollRatio * 100"
-      (mousedown)="onVerticalScrollStart($event)"
     >
       <i class="pi pi-sort" aria-hidden="true"></i>
     </span>

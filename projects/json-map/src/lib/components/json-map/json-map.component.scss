@@ -405,7 +405,10 @@
   &__track {
     position: absolute;
     inset: 10px 0;
-    cursor: pointer;
+    cursor: grab;
+    // Sin gestos del navegador (scroll, zoom) mientras se arrastra en pantallas táctiles.
+    touch-action: none;
+    user-select: none;
   }
 
   &__line,
@@ -439,6 +442,8 @@
   &__knob {
     position: absolute;
     left: 50%;
+    // Los eventos los recibe el carril (que captura el puntero); el círculo solo se dibuja.
+    pointer-events: none;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -454,15 +459,14 @@
     .pi {
       font-size: 10px;
     }
-
-    &:hover {
-      color: var(--jm-action-hover-icon);
-      background: var(--jm-action-hover-background);
-    }
   }
 
-  &--active &__knob {
+  &--active &__track {
     cursor: grabbing;
+  }
+
+  &__track:hover &__knob,
+  &--active &__knob {
     color: var(--jm-action-hover-icon);
     background: var(--jm-action-hover-background);
   }
