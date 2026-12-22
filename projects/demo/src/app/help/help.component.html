@@ -1,0 +1,105 @@
+<nav class="help__index">
+  <button
+    type="button"
+    *ngFor="let section of sections"
+    [class.active]="section.id === activeSection"
+    (click)="goTo(section.id)"
+  >
+    {{ section.title }}
+  </button>
+</nav>
+
+<div class="help__body">
+  <h2 id="help-abrir">Abrir JSON</h2>
+  <p>JSON Map dibuja cómo se enlazan unos JSON de configuración con otros. Hay tres formas de abrirlos, en el menú <b>Archivo</b>:</p>
+  <table>
+    <tr><td><b>Abrir carpeta de JSON…</b></td><td>Todos los JSON de una carpeta. Cada fichero es un nodo del mapa.</td></tr>
+    <tr><td><b>Abrir JSON…</b></td><td>Un solo JSON, que es la raíz del mapa. Sus JSON internos salen colgando de él (ver <a (click)="goTo('internos')">JSON internos</a>).</td></tr>
+    <tr><td><b>Abrir CSV…</b></td><td>La configuración exportada del servidor: una fila por fichero (ver <a (click)="goTo('csv')">CSV</a>).</td></tr>
+  </table>
+  <p><b>Todos los JSON (#)</b> muestra todos los ficheros a la vez, colgando de una raíz virtual <code>#</code>. Con el desplegable <b>Raíz</b> eliges un fichero concreto como raíz; con la ✕ vuelves a <code>#</code>.</p>
+
+  <h2 id="help-mapa">El mapa</h2>
+  <ul>
+    <li>Cada caja es un fichero; cada línea, una referencia de un fichero a otro.</li>
+    <li>Pulsa una caja para verla en el panel de la derecha. El círculo de su borde pliega o despliega sus hijos.</li>
+    <li><b>Colores:</b> rojo, fichero que no se ha podido cargar (referencia rota) o bucle; azul claro, JSON interno.</li>
+    <li><b>Ver desde aquí</b> (en la caja) muestra solo esa rama; <b>Volver a la raíz</b> deshace.</li>
+    <li><b>Mover:</b> arrastra el fondo o usa la rueda. <b>Zoom:</b> <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + rueda, o los botones de arriba a la izquierda (−, %, +).</li>
+    <li><b>Barra vertical</b> (borde izquierdo): agarra el círculo o el carril y sube o baja por el mapa.</li>
+    <li><b>Casita</b> (abajo a la izquierda): centra el nodo principal.</li>
+    <li><b>Lupa</b> (arriba a la derecha): busca por nombre; los resultados se marcan y se centra el primero.</li>
+  </ul>
+  <p><b>Ver</b> tiene: Expandir todo, cuántos niveles desplegar al cargar, Mostrar ficheros aislados (los que ni usa nadie ni apuntan a otros) y el tema de colores.</p>
+
+  <h2 id="help-panel">Panel de la derecha</h2>
+  <ul>
+    <li><b>Contenido</b> del fichero, con buscador. ⤢ lo abre a pantalla completa.</li>
+    <li><b>Ruta en el padre:</b> la propiedad que lo nombra; al pulsarla, salta al padre y marca la línea.</li>
+    <li><b>Repeticiones:</b> por ejemplo «10 apariciones en 5 sitios». El botón de al lado abre la <b>vista inversa</b>: el fichero como raíz y, colgando, quién lo usa. Se vuelve con <b>Ver → Volver a la vista normal</b>.</li>
+    <li><b>Componer:</b> el JSON con cada referencia sustituida por su contenido, hasta el final.</li>
+  </ul>
+  <p>El borde izquierdo del panel se arrastra para cambiar su ancho.</p>
+
+  <h2 id="help-editar">Editar y guardar</h2>
+  <ul>
+    <li><b>Editar</b> en el panel abre el editor; <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> aplica. El mapa se reconstruye y vuelve a centrar el fichero.</li>
+    <li>Con un CSV o un JSON abierto, los cambios quedan <b>sin guardar</b> hasta <b>Archivo → Guardar</b> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd>) o <b>Guardar como…</b>. Al cerrar con cambios, avisa.</li>
+    <li><b>Editar → Deshacer</b> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd>) deshace hasta 50 pasos.</li>
+  </ul>
+
+  <h2 id="help-bloques">Sacar y traer bloques</h2>
+  <p>Al pasar el ratón por una línea del contenido aparecen dos acciones (con un CSV o un JSON abierto):</p>
+  <ul>
+    <li><b>Sacar a fichero nuevo</b> (en objetos y arrays): el bloque pasa a un fichero nuevo y en su sitio queda <code>"prop:fichero-nuevo.json"</code>.</li>
+    <li><b>Traer aquí el contenido</b> (en una línea <code>"prop:…"</code>): la línea recibe el contenido del fichero. Si nadie más lo usa, el fichero se quita. Pide confirmación.</li>
+  </ul>
+  <pre>// Antes
+{{ '{' }} "nombre": "resumen", "filtro": {{ '{' }} "campo": "fecha" {{ '}' }} {{ '}' }}
+
+// Después de sacar "filtro"
+{{ '{' }} "nombre": "resumen", "filtro": "prop:app.resumen.filtro.json" {{ '}' }}
+// y el fichero nuevo app.resumen.filtro.json
+{{ '{' }} "campo": "fecha" {{ '}' }}</pre>
+
+  <h2 id="help-internos">JSON internos</h2>
+  <p>Un JSON puede llevar dentro los ficheros a los que apunta: una propiedad de <b>primer nivel</b> que se llama como el fichero referenciado se usa como su contenido, sin buscarlo fuera.</p>
+  <pre>{{ '{' }}
+  "lista": [{{ '{' }} "widgetprop": "app.widget.resumen.json" {{ '}' }}],
+  "app.widget.resumen.json": {{ '{' }} "nombre": "resumen" {{ '}' }}
+{{ '}' }}</pre>
+  <p>Con <b>Abrir JSON…</b>, sacar un bloque crea un JSON interno nuevo (otra propiedad de primer nivel) y traerlo lo vuelve a meter en su sitio. <b>Herramientas → Nuevo bloque interno…</b> crea uno vacío.</p>
+
+  <h2 id="help-csv">CSV</h2>
+  <p>Se abre como un documento: editas, sacas o traes bloques y guardas. Solo cambian las filas de los ficheros tocados; el resto queda igual. <b>Herramientas → Nuevo fichero…</b> añade una fila nueva (el módulo se toma del propio CSV).</p>
+  <pre>property;APP;GENERAL;JSON;app.widget.resumen.json;&lt;descProp&gt;Resumen&lt;/descProp&gt;;&lt;valueProp&gt;{{ '{' }}"elementos":5{{ '}' }}&lt;/valueProp&gt;;</pre>
+  <p class="note">El JSON de cada fila va entre <code>&lt;valueProp&gt;</code> y <code>&lt;/valueProp&gt;</code>; <code>COD_PROP</code> es el nombre del fichero.</p>
+
+  <h2 id="help-reglas">Cómo se enlazan (reglas)</h2>
+  <p>Una referencia es un valor o una clave que nombra otro fichero. Las reglas por defecto:</p>
+  <table>
+    <tr><td><code>"x": "prop:fichero.json"</code></td><td>Enlaza <code>fichero.json</code>.</td></tr>
+    <tr><td><code>"algoProp": "fichero.json"</code></td><td>Una clave que termina en <code>prop</code> enlaza su valor.</td></tr>
+    <tr><td><code>"$$extends": "base.json"</code></td><td>Herencia: el fichero hereda de <code>base.json</code>.</td></tr>
+    <tr><td><code>"config": "fichero.json"</code></td><td><b>No</b> se enlaza: falta <code>prop:</code> (es un error de configuración).</td></tr>
+    <tr><td><code>"algoProp_": "…"</code></td><td><b>No</b> se enlaza: termina en <code>_</code> (desactivada).</td></tr>
+  </table>
+  <p>Se ven y se cambian en <b>Herramientas → Reglas</b>. En la app de escritorio, las reglas editadas se guardan.</p>
+
+  <h2 id="help-herramientas">Herramientas</h2>
+  <ul>
+    <li><b>Referencias rotas:</b> ficheros que alguien nombra y no existen, con quién los usa y el nombre más parecido que sí existe (para detectar erratas).</li>
+    <li><b>Reglas:</b> ver arriba.</li>
+    <li><b>Nuevo fichero…</b> / <b>Nuevo bloque interno…</b>: con un CSV o un JSON abierto.</li>
+    <li><b>Archivo → Exportar a PDF…</b>: el dibujo del mapa y un informe con ficheros, relaciones y aislados.</li>
+  </ul>
+
+  <h2 id="help-atajos">Atajos de teclado</h2>
+  <table>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd></td><td>Guardar el CSV o el JSON abierto</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></td><td>Deshacer</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></td><td>Aplicar lo editado</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + rueda</td><td>Zoom en el mapa</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Cerrar un diálogo</td></tr>
+  </table>
+</div>

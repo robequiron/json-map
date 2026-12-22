@@ -15,6 +15,9 @@ import {
   JsonTreeLoaderService,
   buildMapReport,
   compileRules,
+  compileRenames,
+  renameKeys,
+  JmRenameChange,
   findReferences,
   composeNode,
   buildParentsTree,
@@ -172,7 +175,7 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'broken' | 'newFile' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'newFile' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
   readonly demoVersion = '0.3.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
@@ -847,16 +850,15 @@ export class AppComponent implements OnInit {
             alert: this.brokenRefs.length > 0,
             click: () => (this.expanded = 'broken'),
           },
+          ...(this.source === 'folder' ? [{ label: 'Renombrar propiedades…', click: () => this.renameProperties() }] : []),
           { label: this.rulesError ? 'Reglas (con error)' : 'Reglas', alert: !!this.rulesError, click: () => this.openTool('rules') },
         ],
       },
       {
         label: 'Ayuda',
         submenu: [
-          {
-            label: 'Documentación (README)',
-            click: () => window.open('https://github.com/robequiron/json-map#readme', '_blank'),
-          },
+          // La ayuda va dentro de la app, en su propio diálogo (help/help.component.html), sin abrir páginas de fuera.
+          { label: 'Guía de uso', click: () => (this.expanded = 'help') },
           { type: 'separator' },
           { label: 'Acerca de json-map', click: () => (this.expanded = 'about') },
         ],
@@ -1106,6 +1108,81 @@ export class AppComponent implements OnInit {
       otherUses === 0
         ? `${childFile} traído a ${parentFile} y quitado del CSV (nadie más lo usaba). Sin guardar: Ctrl/⌘ + S`
         : `${childFile} traído a ${parentFile}; se queda en el CSV porque lo usan ${otherUses} sitio(s) más. Sin guardar: Ctrl/⌘ + S`;
+  }
+
+  /**
+   * Herramientas → Renombrar propiedades…: aplica las reglas con `renameTo` de rules.json a todos los
+   * ficheros abiertos (carpeta, CSV o JSON). Primero cuenta qué cambiaría y pide confirmación; al aceptar,
+   * cambia los ficheros (sin guardar hasta Ctrl/⌘ + S) y se puede deshacer.
+   */
+  renameProperties(): void {
+    const renameRules = this.rules.filter((rule) => rule.renameTo !== undefined);
+    if (renameRules.length === 0) {
+      this.confirmationService.confirm({
+        header: 'Renombrar propiedades',
+        icon: 'pi pi-info-circle',
+        message: 'No hay reglas de renombrado. Añade en Herramientas → Reglas una regla con <code>renameTo</code>, por ejemplo:<br><br>' +
+          '<code>{ "id": "rename-ohconfprop", "keyPattern": "^(actions|columns|filters)OhconfProp$", "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$", "renameTo": "$1", "valueTo": "prop:$1" }</code>',
+        acceptLabel: 'Entendido',
+        rejectVisible: false,
+      });
+      return;
+    }
+    const updatedFiles: Record<string, unknown> = {};
+    const changesByFile: Record<string, JmRenameChange[]> = {};
+    let conflictCount = 0;
+    for (const [fileName, content] of Object.entries(this.folderContents)) {
+      const result = renameKeys(content, renameRules);
+      conflictCount += result.conflicts.length;
+      if (result.changes.length) {
+        updatedFiles[fileName] = result.value;
+        changesByFile[fileName] = result.changes;
+      }
+    }
+    const allChanges = Object.values(changesByFile).flat();
+    if (allChanges.length === 0) {
+      this.lastAction = `Renombrar propiedades: nada que cambiar${conflictCount ? ` (${conflictCount} no se renombran porque el nombre nuevo ya existe)` : ''}`;
+      return;
+    }
+    // Resumen por regla: "actionsOhconfProp → actions: 12".
+    const byRename = new Map<string, number>();
+    for (const change of allChanges) {
+      const label = `${change.from} → ${change.to}`;
+      byRename.set(label, (byRename.get(label) ?? 0) + 1);
+    }
+    const valueChanges = allChanges.filter((change) => change.fromValue !== change.toValue).length;
+    const fileNames = Object.keys(changesByFile);
+    this.confirmationService.confirm({
+      header: 'Renombrar propiedades',
+      icon: 'pi pi-pencil',
+      message:
+        `Se renombran <b>${allChanges.length}</b> propiedad${allChanges.length === 1 ? '' : 'es'} en <b>${fileNames.length}</b> fichero${fileNames.length === 1 ? '' : 's'}.` +
+        (valueChanges ? ` En ${valueChanges} también cambia el valor (p. ej. <code>${escapeHtml(allChanges.find((change) => change.fromValue !== change.toValue)?.fromValue ?? '')}</code> → <code>${escapeHtml(allChanges.find((change) => change.fromValue !== change.toValue)?.toValue ?? '')}</code>).` : '') +
+        '<br><br>' +
+        [...byRename].map(([label, count]) => `<code>${escapeHtml(label)}</code>: ${count}`).join('<br>') +
+        `<br><br>Ficheros: ${fileNames.slice(0, 8).map(escapeHtml).join(', ')}${fileNames.length > 8 ? ` y ${fileNames.length - 8} más` : ''}.` +
+        (conflictCount ? `<br><br>${conflictCount} no se renombran porque en su objeto ya existe el nombre nuevo.` : '') +
+        '<br><br>Queda sin guardar hasta Ctrl/⌘ + S. Se puede deshacer con Editar → Deshacer.',
+      acceptLabel: 'Renombrar',
+      rejectLabel: 'Cancelar',
+      defaultFocus: 'reject',
+      accept: () => {
+        this.pushUndo(`Renombrar ${allChanges.length} propiedades`);
+        this.applyManyContentChanges(updatedFiles);
+        this.lastAction = `Renombradas ${allChanges.length} propiedades en ${fileNames.length} fichero(s). Sin guardar: Ctrl/⌘ + S`;
+      },
+    });
+  }
+
+  /** Cambia varios ficheros de golpe y reconstruye el mapa una sola vez. */
+  private applyManyContentChanges(updatedFiles: Record<string, unknown>): void {
+    this.folderContents = { ...this.folderContents, ...updatedFiles };
+    if (this.csvText !== null) {
+      this.csvChanges = { ...this.csvChanges, ...updatedFiles };
+    }
+    this.desktop?.setCsvDirty(this.csvChangeCount > 0);
+    this.refocusFile = this.selected?.file ?? null;
+    this.reload();
   }
 
   /** Cuántas referencias hay a un fichero en todos los ficheros, con las reglas actuales. */
@@ -1411,6 +1488,7 @@ export class AppComponent implements OnInit {
     }
     try {
       compileRules(value as JmReferenceRule[]);
+      compileRenames(value as JmReferenceRule[]);
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
     }

@@ -30,4 +30,16 @@ export const DEMO_RULES: JmReferenceRule[] = [
   { id: 'action-file', keyPattern: '^(action)File$', valuePattern: '^(.+\\.json)$' },
   // "ohconfi18n": "app.i18n" → app.i18n.es.json y app.i18n.en.json
   { id: 'i18n', keyPattern: '^(ohconfi18n)$', valuePattern: '^(.+)$', files: ['$1.es.json', '$1.en.json'] },
+
+  // Reglas de renombrado (renameTo): no enlazan; las usa Herramientas → Renombrar propiedades…
+  // "actionsOhconfProp": "x.json" → "actions": "prop:x.json" (igual columns y filters)
+  {
+    id: 'rename-ohconfprop',
+    keyPattern: '^(actions|columns|filters)OhconfProp$',
+    valuePattern: '^(?:prop:\\s*)?(.+\\.json)$',
+    renameTo: '$1',
+    valueTo: 'prop:$1',
+  },
+  // "ohconfProp": "x.json" → "config": "prop:x.json"
+  { id: 'rename-ohconf', keyPattern: '^ohconfProp$', valuePattern: '^(?:prop:\\s*)?(.+\\.json)$', renameTo: 'config', valueTo: 'prop:$1' },
 ];

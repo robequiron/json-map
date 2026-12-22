@@ -11,7 +11,8 @@ export const JM_DEFAULT_RULES: JmReferenceRule[] = [
 
 /** Convierte las reglas a RegExp una sola vez. Lanza un error claro si un patrón no es válido. */
 export function compileRules(rules: JmReferenceRule[]): JmCompiledRule[] {
-  return rules.map((rule) => {
+  // Las reglas de renombrado (renameTo) no enlazan ficheros: las usa renameKeys.
+  return rules.filter((rule) => rule.renameTo === undefined).map((rule) => {
     const flags = rule.ignoreCase ? 'i' : '';
     try {
       return {

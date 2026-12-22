@@ -8,9 +8,10 @@ import { BrowserModule } from '@angular/platform-browser';
 import { JsonMapModule } from '@robequiron/json-map';
 import { JsonViewerModule } from '@robequiron/json-viewer';
 import { AppComponent } from './app.component';
+import { HelpComponent } from './help/help.component';
 
 @NgModule({
-  declarations: [AppComponent],
+  declarations: [AppComponent, HelpComponent],
   imports: [BrowserModule, BrowserAnimationsModule, FormsModule, ConfirmDialogModule, DropdownModule, JsonMapModule, JsonViewerModule],
   providers: [ConfirmationService],
   bootstrap: [AppComponent],

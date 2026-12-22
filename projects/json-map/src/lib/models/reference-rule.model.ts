@@ -36,6 +36,21 @@ export interface JmReferenceRule {
    * Al componer, la propiedad pasa a ser un objeto `{ fichero: contenido }` con uno por fichero.
    */
   files?: string[];
+  /**
+   * Regla de renombrado (herramienta "Renombrar propiedades"), no de enlace: las propiedades cuyo nombre
+   * cumple `keyPattern` y cuyo valor cumple `valuePattern` pasan a llamarse así. El valor no cambia (salvo con `valueTo`).
+   * Admite `$1`, `$2`… de los grupos de `keyPattern`. Las reglas con `renameTo` no enlazan ficheros
+   * (`compileRules` las deja fuera); se aplican con `renameKeys`.
+   * Ej.: `keyPattern: "^(actions|filters)OhconfProp$"`, `valuePattern: "^prop:"`, `renameTo: "$1"` convierte
+   * `"actionsOhconfProp": "prop:acciones.json"` en `"actions": "prop:acciones.json"`.
+   */
+  renameTo?: string;
+  /**
+   * Solo en reglas de renombrado: valor nuevo de la propiedad, con `$1`, `$2`… de los grupos de
+   * `valuePattern` (y `$0`, el valor entero). Sin él, el valor no cambia.
+   * Ej.: `valuePattern: "^(?:prop:\\s*)?(.+\\.json)$"`, `valueTo: "prop:$1"` convierte `"x.json"` en `"prop:x.json"`.
+   */
+  valueTo?: string;
 }
 
 /** Configuración del lector de JSON. */

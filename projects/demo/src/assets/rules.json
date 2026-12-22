@@ -28,5 +28,19 @@
       "$1.es.json",
       "$1.en.json"
     ]
+  },
+  {
+    "id": "rename-ohconfprop",
+    "keyPattern": "^(actions|columns|filters)OhconfProp$",
+    "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
+    "renameTo": "$1",
+    "valueTo": "prop:$1"
+  },
+  {
+    "id": "rename-ohconf",
+    "keyPattern": "^ohconfProp$",
+    "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
+    "renameTo": "config",
+    "valueTo": "prop:$1"
   }
 ]

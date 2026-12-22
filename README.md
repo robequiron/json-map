@@ -46,12 +46,13 @@ En la demo:
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
   - **Archivo:** Abrir carpeta de JSON… (todos los JSON de una carpeta), Abrir JSON… (un solo JSON con sus bloques internos), Guardar JSON y Guardar JSON como… (con un JSON abierto), Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
-  - **Ayuda:** Documentación (README en GitHub; en Electron se abre en el navegador del sistema) y Acerca de json-map (nombre, versión, licencia y repositorio).
+  - **Ayuda:** Guía de uso y Acerca de json-map. La **guía de uso** está dentro de la propia app, en un diálogo con índice a la izquierda (abrir JSON, el mapa, el panel, editar y guardar, sacar y traer bloques, JSON internos, CSV, reglas, herramientas y atajos de teclado); no abre ninguna página de fuera. Es el componente `HelpComponent` de la demo (`projects/demo/src/app/help/`): para cambiar la ayuda, se edita `help.component.html`.
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Editar:** Deshacer (Ctrl/⌘ + Z).
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
   - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Abrir CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
+  - **Herramientas → Renombrar propiedades…:** con una carpeta, un CSV o un JSON abierto, cambia el nombre de las propiedades según las reglas con `renameTo` de `rules.json`, en todos los ficheros. Antes pide confirmación con un resumen (cuántas, cuáles y en qué ficheros); queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Ver "Renombrar propiedades (`renameKeys`)".
   - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
 - **Repeticiones:** en el panel, p. ej. **10 apariciones en 5 sitios**: las veces que el fichero sale en el mapa completo como hijo de otro, y desde cuántos sitios distintos se le nombra (cada fichero padre + ruta cuenta una vez; un mismo padre puede salir varias veces en el mapa). Los sitios coinciden con los padres de la vista inversa. Dice «ninguna» si es una raíz. Se cuenta sobre el árbol entero, aunque estés en "Ver desde aquí" o con los aislados ocultos.
@@ -686,6 +687,52 @@ En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en 
 | `children` | Ficheros a los que apunta, en el orden en que aparecen |
 
 Cada fichero se descarga una sola vez aunque aparezca en varias ramas.
+
+### Renombrar propiedades (`renameKeys`)
+
+Una regla con `renameTo` no enlaza ficheros: dice qué propiedades hay que renombrar. Se renombra la propiedad cuyo nombre cumple `keyPattern` y cuyo valor (texto) cumple `valuePattern`.
+
+- `renameTo`: nombre nuevo. Admite `$1`, `$2`… de los grupos de **`keyPattern`**.
+- `valueTo` (opcional): valor nuevo. Admite `$1`, `$2`… de los grupos de **`valuePattern`** (`$0` es el valor entero). Sin él, el valor no cambia.
+- Si el objeto ya tiene una propiedad con el nombre nuevo, no se toca y se avisa como conflicto.
+
+Las que trae `rules.json`:
+
+```json
+{
+  "id": "rename-ohconfprop",
+  "keyPattern": "^(actions|columns|filters)OhconfProp$",
+  "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$",
+  "renameTo": "$1",
+  "valueTo": "prop:$1"
+},
+{ "id": "rename-ohconf", "keyPattern": "^ohconfProp$", "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$", "renameTo": "config", "valueTo": "prop:$1" }
+```
+
+| Antes | Después |
+|---|---|
+| `"actionsOhconfProp": "app.acciones.json"` | `"actions": "prop:app.acciones.json"` |
+| `"columnsOhconfProp": "app.columnas.json"` | `"columns": "prop:app.columnas.json"` |
+| `"filtersOhconfProp": "app.filtros.json"` | `"filters": "prop:app.filtros.json"` |
+| `"ohconfProp": "app.detalle.json"` | `"config": "prop:app.detalle.json"` |
+| `"config": "prop:app.lista.json"` | sin cambios |
+
+Para otra propiedad del mismo estilo basta con ponerla en el grupo: `^(actions|columns|filters|title)OhconfProp$`. Otros casos, con otra regla en **Herramientas → Reglas**.
+
+```ts
+import { renameKeys } from '@robequiron/json-map';
+
+const { value, changes, conflicts } = renameKeys({ actionsOhconfProp: 'app.acciones.json' }, reglas);
+// value:   { actions: 'prop:app.acciones.json' }
+// changes: [{ path: 'actionsOhconfProp', from: 'actionsOhconfProp', to: 'actions',
+//             fromValue: 'app.acciones.json', toValue: 'prop:app.acciones.json', ruleId: 'rename-ohconfprop' }]
+```
+
+Mapa antes y después: los mismos nodos y aristas (`raíz → app.acciones.json`, cardinalidad 1); cambian el `campo` (`actionsOhconf` → `actions`) y la regla que la enlaza (`prop-key` → `prop-value`).
+
+Comprobado con un CSV del servidor: 619 propiedades en 206 ficheros, sin conflictos.
+
+En la demo: **Herramientas → Renombrar propiedades…** lo aplica a todos los ficheros abiertos, con confirmación (resumen por regla y ejemplo de valor cambiado), sin guardar hasta Ctrl/⌘ + S y con Deshacer.
 
 ### Reglas propias (patrones)
 
