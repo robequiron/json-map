@@ -1059,10 +1059,6 @@ export class AppComponent implements OnInit {
       this.lastAction = `${event.path}: esta línea no apunta a ningún fichero`;
       return;
     }
-    if (child.reference.merge) {
-      this.lastAction = `${event.path}: es una herencia ($$extends); no se puede traer aquí`;
-      return;
-    }
     if (this.jsonDocName !== null) {
       this.inlineInternalBlock(this.jsonDocName, parent, child, event);
       return;
@@ -1071,10 +1067,18 @@ export class AppComponent implements OnInit {
       this.lastAction = `${child.file}: no está en el CSV, no se puede traer`;
       return;
     }
-    const updatedParent = setAtPointer(
+    const merge = !!child.reference.merge;
+    if (merge && !isPlainObject(this.folderContents[child.file])) {
+      this.lastAction = `${child.file}: no es un objeto, no se puede mezclar con $$extends`;
+      return;
+    }
+    // Con $$extends (herencia) la línea desaparece y las propiedades del fichero se mezclan en ese sitio;
+    // las que ya tiene el objeto se quedan. Si no, el valor se sustituye por el contenido del fichero.
+    const updatedParent = inlineAtPointer(
       structuredClone(this.folderContents[parent.file]),
       event.pointer,
       structuredClone(this.folderContents[child.file]),
+      merge,
     );
     const otherUses = this.countReferencesTo(child.file, { ...this.folderContents, [parent.file]: updatedParent });
     // Antes de tocar nada, se pide confirmación con el diálogo de PrimeNG (p-confirmDialog).
@@ -1082,8 +1086,11 @@ export class AppComponent implements OnInit {
       header: 'Traer aquí el contenido',
       icon: 'pi pi-file-import',
       message:
-        `En <b>${escapeHtml(parent.file)}</b>, <code>${escapeHtml(event.path)}</code> dejará de apuntar a ` +
-        `<b>${escapeHtml(child.file)}</b> y tendrá su contenido.<br><br>` +
+        (merge
+          ? `En <b>${escapeHtml(parent.file)}</b>, <code>${escapeHtml(event.path)}</code> desaparece y las propiedades de ` +
+            `<b>${escapeHtml(child.file)}</b> se mezclan en su sitio (las que ya tiene el objeto se quedan).<br><br>`
+          : `En <b>${escapeHtml(parent.file)}</b>, <code>${escapeHtml(event.path)}</code> dejará de apuntar a ` +
+            `<b>${escapeHtml(child.file)}</b> y tendrá su contenido.<br><br>`) +
         (otherUses === 0
           ? `Nadie más usa <b>${escapeHtml(child.file)}</b>, así que <b>se quitará del CSV</b> al guardar.`
           : `<b>${escapeHtml(child.file)}</b> se queda en el CSV: lo usa${otherUses === 1 ? ' 1 sitio' : `n ${otherUses} sitios`} más.`) +
@@ -1285,11 +1292,13 @@ export class AppComponent implements OnInit {
     }
     const container = this.jsonDocContainer();
     const blockContent = structuredClone(container[child.file]);
-    if (parent.internal) {
-      container[parent.file] = setAtPointer(container[parent.file], event.pointer, blockContent);
-    } else {
-      Object.assign(container, setAtPointer(container, event.pointer, blockContent));
+    const merge = !!child.reference?.merge;
+    if (merge && !isPlainObject(blockContent)) {
+      this.lastAction = `${child.file}: no es un objeto, no se puede mezclar con $$extends`;
+      return;
     }
+    // inlineAtPointer cambia el objeto en su sitio, así que vale también para la raíz del JSON.
+    inlineAtPointer(parent.internal ? container[parent.file] : container, event.pointer, blockContent, merge);
     // Se cuentan las referencias que quedan al bloque en todo el JSON, quitando el propio bloque.
     const { [child.file]: _block, ...withoutBlock } = container;
     const otherUses = this.countReferencesTo(child.file, { [docName]: withoutBlock });
@@ -1818,6 +1827,44 @@ function setAtPointer(json: unknown, pointer: string, newValue: unknown): unknow
   }
   container[segments[segments.length - 1]] = newValue;
   return json;
+}
+
+/**
+ * "Traer aquí el contenido": sin `merge`, el valor del puntero pasa a ser `content`. Con `merge` (herencia,
+ * `$$extends`), la propiedad del puntero desaparece y en su sitio se meten las propiedades de `content`,
+ * salvo las que el objeto ya tiene (prevalecen las suyas, como en composeNode). Cambia `json` en su sitio.
+ */
+function inlineAtPointer(json: unknown, pointer: string, content: unknown, merge: boolean): unknown {
+  if (!merge) {
+    return setAtPointer(json, pointer, content);
+  }
+  const segments = pointerSegments(pointer);
+  const extendsKey = segments[segments.length - 1];
+  let target = json as Record<string, unknown>;
+  for (const segment of segments.slice(0, -1)) {
+    target = target[segment] as Record<string, unknown>;
+  }
+  const inherited = content as Record<string, unknown>;
+  const entries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(target)) {
+    if (key === extendsKey) {
+      entries.push(...Object.entries(inherited).filter(([inheritedKey]) => !(inheritedKey in target)));
+    } else {
+      entries.push([key, value]);
+    }
+  }
+  // Se rehace el objeto en su sitio para conservar el orden y que valga también si es la raíz.
+  for (const key of Object.keys(target)) {
+    delete target[key];
+  }
+  for (const [key, value] of entries) {
+    target[key] = value;
+  }
+  return json;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** Claves de un JSON Pointer (`#/a/b/0` → `['a', 'b', '0']`). */

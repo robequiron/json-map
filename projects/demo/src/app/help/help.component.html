@@ -53,7 +53,13 @@
   <ul>
     <li><b>Sacar a fichero nuevo</b> (en objetos y arrays): el bloque pasa a un fichero nuevo y en su sitio queda <code>"prop:fichero-nuevo.json"</code>.</li>
     <li><b>Traer aquí el contenido</b> (en una línea <code>"prop:…"</code>): la línea recibe el contenido del fichero. Si nadie más lo usa, el fichero se quita. Pide confirmación.</li>
+    <li><b>Traer con herencia</b> (en una línea <code>"$$extend"</code> o <code>"$$extends"</code>): la línea desaparece y en su sitio entran todas las propiedades del fichero; las que el objeto ya tenía se quedan con su valor.</li>
   </ul>
+  <pre>// Antes (app.widget.base.json es {{ '{' }} "elementos": 5, "orden": "fecha" {{ '}' }})
+{{ '{' }} "nombre": "hijo", "$$extend": "app.widget.base.json", "elementos": 10 {{ '}' }}
+
+// Después de traer el $$extend
+{{ '{' }} "nombre": "hijo", "orden": "fecha", "elementos": 10 {{ '}' }}</pre>
   <pre>// Antes
 {{ '{' }} "nombre": "resumen", "filtro": {{ '{' }} "campo": "fecha" {{ '}' }} {{ '}' }}
 
@@ -84,12 +90,24 @@
     <tr><td><code>"config": "fichero.json"</code></td><td><b>No</b> se enlaza: falta <code>prop:</code> (es un error de configuración).</td></tr>
     <tr><td><code>"algoProp_": "…"</code></td><td><b>No</b> se enlaza: termina en <code>_</code> (desactivada).</td></tr>
   </table>
+  <p><b>Reglas de renombrado.</b> Una regla con <code>renameTo</code> no enlaza: la usa <b>Herramientas → Renombrar propiedades…</b>. Cambia el nombre de la propiedad (con <code>$1</code> de <code>keyPattern</code>) y, con <code>valueTo</code>, también el valor (con <code>$1</code> de <code>valuePattern</code>).</p>
+  <pre>{{ '{' }} "id": "rename-ohconfprop", "keyPattern": "^(actions|columns|filters)OhconfProp$",
+  "valuePattern": "^(?:prop:\\s*)?(.+\\.json)$", "renameTo": "$1", "valueTo": "prop:$1" {{ '}' }}</pre>
   <p>Se ven y se cambian en <b>Herramientas → Reglas</b>. En la app de escritorio, las reglas editadas se guardan.</p>
 
   <h2 id="help-herramientas">Herramientas</h2>
   <ul>
     <li><b>Referencias rotas:</b> ficheros que alguien nombra y no existen, con quién los usa y el nombre más parecido que sí existe (para detectar erratas).</li>
-    <li><b>Reglas:</b> ver arriba.</li>
+    <li><b>Renombrar propiedades…</b> (con algo abierto): aplica las reglas de renombrado a todos los ficheros. Antes muestra un resumen (cuántas, cuáles y en qué ficheros) y pide confirmación. Por defecto:
+      <table>
+        <tr><td><code>"actionsOhconfProp": "x.json"</code></td><td>→ <code>"actions": "prop:x.json"</code></td></tr>
+        <tr><td><code>"columnsOhconfProp": "x.json"</code></td><td>→ <code>"columns": "prop:x.json"</code></td></tr>
+        <tr><td><code>"filtersOhconfProp": "x.json"</code></td><td>→ <code>"filters": "prop:x.json"</code></td></tr>
+        <tr><td><code>"ohconfProp": "x.json"</code></td><td>→ <code>"config": "prop:x.json"</code></td></tr>
+      </table>
+      Si el objeto ya tiene el nombre nuevo, esa propiedad no se toca. Queda sin guardar hasta <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> y se puede deshacer. Para otros casos, añade una regla en Reglas.
+    </li>
+    <li><b>Reglas:</b> ver arriba. En la app de escritorio, si tienes reglas guardadas, <b>Restaurar original</b> carga las nuevas de <code>rules.json</code>.</li>
     <li><b>Nuevo fichero…</b> / <b>Nuevo bloque interno…</b>: con un CSV o un JSON abierto.</li>
     <li><b>Archivo → Exportar a PDF…</b>: el dibujo del mapa y un informe con ficheros, relaciones y aislados.</li>
   </ul>

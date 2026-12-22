@@ -376,7 +376,21 @@ property;APP;GENERAL;JSON;app.widget.nuevo.config.json;<descProp>Json que define
 
 El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `app.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:app.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
 
-**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero, o en una herencia (`$$extends`), no hace nada y lo dice en el panel. Se puede deshacer.
+**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero no hace nada y lo dice en el panel. Se puede deshacer.
+
+**Con herencia (`$$extends` / `$$extend`)** la línea desaparece y en su sitio se meten todas las propiedades del fichero; las que el objeto ya tiene se quedan (prevalecen las suyas, igual que con `composeNode`). El fichero tiene que ser un objeto. Si a su vez hereda de otro, su `$$extends` viene con él y se puede traer después.
+
+```json
+// Antes, en app.widget.hijo.json
+{ "nombre": "hijo", "$$extends": "app.widget.base.json", "elementos": 10 }
+// app.widget.base.json
+{ "elementos": 5, "orden": "fecha", "filtros": "prop:app.filtros.json" }
+
+// Después, en app.widget.hijo.json (elementos se queda en 10)
+{ "nombre": "hijo", "orden": "fecha", "filtros": "prop:app.filtros.json", "elementos": 10 }
+```
+
+Mapa: antes, `app.widget.hijo.json → app.widget.base.json` (campo `$$extends`, regla `extends`) y `app.widget.base.json → app.filtros.json`; después, `app.widget.hijo.json → app.filtros.json` (campo `filtros`, regla `prop-value`) y, si nadie más lo usaba, `app.widget.base.json` se quita.
 
 ```json
 // Antes, en widget.config.condition.json
