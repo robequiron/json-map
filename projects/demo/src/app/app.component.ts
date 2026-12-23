@@ -163,6 +163,15 @@ export class AppComponent implements OnInit {
       title: 'Traer aquí el contenido del fichero al que apunta esta línea (y quitarlo del CSV si nadie más lo usa)',
       kinds: ['primitive'],
     },
+    // keys es de json-viewer 1.3: con una versión anterior el botón sale en todos los valores y la acción
+    // solo hace algo en "visible" (ver toggleBoolean).
+    {
+      name: 'toggleBoolean',
+      icon: 'pi pi-eye',
+      title: 'Cambiar visible a true / false',
+      kinds: ['primitive'],
+      keys: ['visible'],
+    } as JvLineAction,
   ];
   selected: JmNode | null = null;
   loading = false;
@@ -177,7 +186,7 @@ export class AppComponent implements OnInit {
   /** Visor que se muestra a pantalla completa, o null. */
   expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'newFile' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
-  readonly demoVersion = '0.3.0';
+  readonly demoVersion = '1.0.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
 
@@ -1001,6 +1010,10 @@ export class AppComponent implements OnInit {
    * fichero nuevo, con un nombre propuesto (fichero padre + propiedad).
    */
   onLineAction(event: JvLineActionEvent): void {
+    if (event.action.name === 'toggleBoolean') {
+      this.toggleBoolean(event);
+      return;
+    }
     if (event.action.name === 'inlineFile') {
       this.inlineReference(event);
       return;
@@ -1039,6 +1052,24 @@ export class AppComponent implements OnInit {
       return node.status === 'loaded' && !node.virtual && (!!node.internal || node.file === this.jsonDocName);
     }
     return this.csvText !== null && node.status === 'loaded' && !node.internal && !node.virtual && node.file in this.folderContents;
+  }
+
+  /**
+   * Acción de línea en `"visible"`: pasa el valor a booleano. `true` ↔ `false`; un texto `"true"`/`"false"`
+   * pasa a su booleano, y cualquier otro valor, a `true`. Se puede deshacer.
+   */
+  toggleBoolean(event: JvLineActionEvent): void {
+    const node = this.selected;
+    if (!node || event.key !== 'visible') {
+      this.lastAction = `${event.path}: esta acción solo cambia la propiedad "visible"`;
+      return;
+    }
+    const current = event.value;
+    const next = typeof current === 'boolean' ? !current : current === 'false' ? false : true;
+    const updated = setAtPointer(structuredClone(node.content), event.pointer, next);
+    this.pushUndo(`visible → ${next} en ${node.file}`);
+    this.writeContent(node.file, !!node.internal, updated);
+    this.lastAction = `${node.file}: ${event.path} = ${next} (sin guardar: Ctrl/⌘ + S)`;
   }
 
   /**

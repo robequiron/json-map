@@ -84,7 +84,7 @@ Cómo está montado (`electron/main.js`):
 
 ```bash
 npm install            # la primera vez, o cuando cambien las dependencias
-npm run electron:dist  # → release/JSON Map-0.3.0-arm64.dmg en un Mac con Apple Silicon
+npm run electron:dist  # → release/JSON Map-1.0.0-arm64.dmg en un Mac con Apple Silicon
 ```
 
 - Se genera para la arquitectura del Mac donde se ejecuta (Apple Silicon → `arm64`, Intel → `x64`). Para los dos a la vez: `npx electron-builder --mac dmg --arm64 --x64` después de `ng build demo`.
@@ -96,8 +96,8 @@ npm run electron:dist  # → release/JSON Map-0.3.0-arm64.dmg en un Mac con Appl
 
 ```bash
 npm run electron:dist:win
-# → release/JSON Map-Setup-0.3.0.exe     instalador (deja elegir la carpeta de instalación)
-# → release/JSON Map-Portable-0.3.0.exe  portable: un solo .exe que se ejecuta sin instalar
+# → release/JSON Map-Setup-1.0.0.exe     instalador (deja elegir la carpeta de instalación)
+# → release/JSON Map-Portable-1.0.0.exe  portable: un solo .exe que se ejecuta sin instalar
 ```
 
 - Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. `signAndEditExecutable: false` evita que haga falta Wine en el Mac; a cambio, el `.exe` no lleva firma ni los datos de versión de Windows editados.
@@ -401,6 +401,16 @@ Mapa: antes, `app.widget.hijo.json → app.widget.base.json` (campo `$$extends`,
 ```
 
 Mapa: desaparece la arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
+
+**Cambiar `visible` a true / false.** Con un CSV o un JSON abierto, en la línea de una propiedad `"visible"` aparece el botón del ojo. Si el valor es booleano lo invierte (`true` ↔ `false`); si es el texto `"true"` o `"false"`, lo convierte en su booleano; cualquier otro valor pasa a `true`. Queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Usa la propiedad `keys` de las acciones de línea de `@robequiron/json-viewer` 1.3 (`keys: ['visible']`); con una versión anterior el botón sale en todos los valores, pero solo actúa en `visible`.
+
+```json
+// Antes                      // Después
+{ "visible": "false" }        { "visible": false }
+{ "visible": false }          { "visible": true }
+```
+
+No cambia el mapa: `visible` no es una referencia.
 
 **Deshacer.** Con una carpeta o un CSV abierto, **Editar → Deshacer** (o Ctrl/⌘ + Z fuera de un campo de texto) vuelve los ficheros a como estaban antes del último cambio: una edición, un fichero nuevo o un bloque sacado a otro fichero (deshace las dos partes a la vez). Se puede repetir hasta 50 pasos, también después de guardar (entonces los ficheros vuelven a quedar sin guardar). Al abrir otro CSV, una carpeta o el ejemplo, la lista de pasos se vacía.
 

@@ -53,6 +53,7 @@
   <ul>
     <li><b>Sacar a fichero nuevo</b> (en objetos y arrays): el bloque pasa a un fichero nuevo y en su sitio queda <code>"prop:fichero-nuevo.json"</code>.</li>
     <li><b>Traer aquí el contenido</b> (en una línea <code>"prop:…"</code>): la línea recibe el contenido del fichero. Si nadie más lo usa, el fichero se quita. Pide confirmación.</li>
+    <li><b>Cambiar visible</b> (botón del ojo, solo en la propiedad <code>"visible"</code>): <code>true</code> ↔ <code>false</code>; el texto <code>"true"</code>/<code>"false"</code> pasa a su booleano y cualquier otro valor a <code>true</code>.</li>
     <li><b>Traer con herencia</b> (en una línea <code>"$$extend"</code> o <code>"$$extends"</code>): la línea desaparece y en su sitio entran todas las propiedades del fichero; las que el objeto ya tenía se quedan con su valor.</li>
   </ul>
   <pre>// Antes (app.widget.base.json es {{ '{' }} "elementos": 5, "orden": "fecha" {{ '}' }})
