@@ -402,7 +402,7 @@ Mapa: antes, `app.widget.hijo.json → app.widget.base.json` (campo `$$extends`,
 
 Mapa: desaparece la arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
 
-**Ir al fichero.** En cualquier línea que apunta a otro fichero, como `"actions": "prop:widget.actions.json"`, el botón **Ir al fichero** (icono de enlace) selecciona `widget.actions.json`, lo centra en el mapa y lo abre en **modo edición**. Sale siempre, también sin CSV ni JSON abierto, en el visor del panel, a pantalla completa y en el propio visor de edición (antes de pulsar Editar), así que se puede ir de un fichero a otro. Funciona con cualquier regla (`prop:`, claves que terminan en `prop`, `$$extend`…) y con JSON internos. Si el fichero no existe (referencia rota), lo selecciona y lo dice, sin abrir el editor; en una línea que no apunta a nada no hace nada y lo dice.
+**Ir al fichero.** En cualquier línea que apunta a otro fichero, como `"actions": "prop:widget.actions.json"`, el botón **Ir al fichero** (icono de enlace) selecciona `widget.actions.json`, lo centra en el mapa y lo abre en el visor **solo para verlo** (no en modo edición; para editarlo, el botón Editar). Sale siempre, también sin CSV ni JSON abierto, en el visor del panel, a pantalla completa y en el propio visor de edición (antes de pulsar Editar), así que se puede ir de un fichero a otro. Funciona con cualquier regla (`prop:`, claves que terminan en `prop`, `$$extend`…) y con JSON internos. Si el fichero no existe (referencia rota), lo selecciona y lo dice, sin abrirlo; en una línea que no apunta a nada no hace nada y lo dice.
 
 **Cambiar `visible` a true / false.** Con un CSV o un JSON abierto, en la línea de una propiedad `"visible"` aparece el botón del ojo. Si el valor es booleano lo invierte (`true` ↔ `false`); si es el texto `"true"` o `"false"`, lo convierte en su booleano; cualquier otro valor pasa a `true`. Queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Usa la propiedad `keys` de las acciones de línea de `@robequiron/json-viewer` 1.3 (`keys: ['visible']`); con una versión anterior el botón sale en todos los valores, pero solo actúa en `visible`.
 
@@ -700,7 +700,7 @@ En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en 
 
 ### De qué fichero viene cada tramo del compuesto (`composeRegions`)
 
-`composeRegions(nodo)` dice qué tramos del JSON compuesto (`composeNode`) vienen de otro fichero: `{ pointer, file, nodeId, internal }`. Se pasa al visor como `[regions]` de `@robequiron/json-viewer` 1.4, que pinta esos tramos con **fondo gris** y una **etiqueta** con el nombre del fichero; al pulsarla (`regionSelect`) la demo abre ese fichero en modo edición y lo centra en el mapa. Los tramos anidados se ven más oscuros.
+`composeRegions(nodo)` dice qué tramos del JSON compuesto (`composeNode`) vienen de otro fichero: `{ pointer, file, nodeId, internal }`. Se pasa al visor como `[regions]` de `@robequiron/json-viewer` 1.4, que pinta esos tramos con **fondo gris** y una **etiqueta** con el nombre del fichero; al pulsarla (`regionSelect`) la demo abre ese fichero en el visor, solo para verlo, y lo centra en el mapa. Los tramos anidados se ven más oscuros.
 
 ```ts
 import { composeNode, composeRegions } from '@robequiron/json-map';

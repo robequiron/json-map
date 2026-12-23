@@ -153,12 +153,12 @@ export class AppComponent implements OnInit {
    */
   /**
    * Acción de línea "Ir al fichero": en `"actions": "prop:widget.actions.json"` abre widget.actions.json en
-   * modo edición. Sale siempre (también sin CSV), no solo con un documento abierto.
+   * el visor, solo para verlo. Sale siempre (también sin CSV), no solo con un documento abierto.
    */
   readonly openFileAction: JvLineAction = {
     name: 'openFile',
     icon: 'pi pi-external-link',
-    title: 'Ir al fichero al que apunta esta línea y abrirlo para editar',
+    title: 'Ir al fichero al que apunta esta línea (abrirlo para verlo)',
     kinds: ['primitive'],
   };
   readonly lineActions: JvLineAction[] = [
@@ -1087,7 +1087,7 @@ export class AppComponent implements OnInit {
 
   /**
    * Acción "Ir al fichero": busca el hijo del item que sale de esa línea, lo selecciona, lo centra en el
-   * mapa y lo abre en modo edición.
+   * mapa y lo abre en el visor, solo para verlo.
    */
   openReference(event: JvLineActionEvent): void {
     const parent = this.selected;
@@ -1104,10 +1104,10 @@ export class AppComponent implements OnInit {
       return;
     }
     this.lastAction = `${parent.file} → ${child.file}`;
-    this.startEdit();
+    this.openView();
   }
 
-  /** Etiqueta de un tramo del JSON compuesto: abre ese fichero en modo edición y lo centra en el mapa. */
+  /** Etiqueta de un tramo del JSON compuesto: abre ese fichero en el visor (solo para verlo) y lo centra en el mapa. */
   onComposeRegionSelect(region: JvRegion): void {
     const target = this.tree ? findById(this.tree, String(region.data)) : null;
     if (!target) {
@@ -1117,7 +1117,16 @@ export class AppComponent implements OnInit {
     this.selected = target;
     this.map?.focusNode(target.id);
     this.lastAction = `compuesto → ${target.file}`;
-    this.startEdit();
+    this.openView();
+  }
+
+  /** Abre el item seleccionado en el visor a pantalla completa, solo para verlo (sin modo edición). */
+  private openView(): void {
+    if (this.selected?.status !== 'loaded') {
+      this.expanded = null;
+      return;
+    }
+    this.expanded = 'content';
   }
 
   /** Hijo de un item cuya referencia sale de la línea `pointer` (la misma ruta), o null. */
