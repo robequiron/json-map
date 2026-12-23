@@ -37,7 +37,7 @@
     <li><b>Contenido</b> del fichero, con buscador. ⤢ lo abre a pantalla completa.</li>
     <li><b>Ruta en el padre:</b> la propiedad que lo nombra; al pulsarla, salta al padre y marca la línea.</li>
     <li><b>Repeticiones:</b> por ejemplo «10 apariciones en 5 sitios». El botón de al lado abre la <b>vista inversa</b>: el fichero como raíz y, colgando, quién lo usa. Se vuelve con <b>Ver → Volver a la vista normal</b>.</li>
-    <li><b>Componer:</b> el JSON con cada referencia sustituida por su contenido, hasta el final.</li>
+    <li><b>Componer:</b> el JSON con cada referencia sustituida por su contenido, hasta el final. Lo que viene de otro fichero sale con <b>fondo gris</b> y una etiqueta con el nombre del fichero; al pulsarla se abre ese fichero en modo edición.</li>
   </ul>
   <p>El borde izquierdo del panel se arrastra para cambiar su ancho.</p>
 
@@ -53,6 +53,7 @@
   <ul>
     <li><b>Sacar a fichero nuevo</b> (en objetos y arrays): el bloque pasa a un fichero nuevo y en su sitio queda <code>"prop:fichero-nuevo.json"</code>.</li>
     <li><b>Traer aquí el contenido</b> (en una línea <code>"prop:…"</code>): la línea recibe el contenido del fichero. Si nadie más lo usa, el fichero se quita. Pide confirmación.</li>
+    <li><b>Ir al fichero</b> (icono de enlace, en una línea que apunta a otro fichero, como <code>"actions": "prop:widget.actions.json"</code>): abre ese fichero en modo edición y lo centra en el mapa. Sale siempre, aunque no haya un CSV o un JSON abierto.</li>
     <li><b>Cambiar visible</b> (botón del ojo, solo en la propiedad <code>"visible"</code>): <code>true</code> ↔ <code>false</code>; el texto <code>"true"</code>/<code>"false"</code> pasa a su booleano y cualquier otro valor a <code>true</code>.</li>
     <li><b>Traer con herencia</b> (en una línea <code>"$$extend"</code> o <code>"$$extends"</code>): la línea desaparece y en su sitio entran todas las propiedades del fichero; las que el objeto ya tenía se quedan con su valor.</li>
   </ul>

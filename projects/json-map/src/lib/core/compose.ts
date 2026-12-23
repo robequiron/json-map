@@ -1,3 +1,4 @@
+import { JmComposeRegion } from '../models/compose-region.model';
 import { JmNode } from '../models/json-node.model';
 
 /**
@@ -51,6 +52,47 @@ export function composeNode(node: JmNode): unknown {
     }
   }
   return result;
+}
+
+/**
+ * Tramos del JSON compuesto de `node` que vienen de otro fichero: dónde está cada uno (puntero) y de qué
+ * fichero viene. Sirve para señalarlos en el visor (`[regions]` de json-viewer) y poder ir a cada fichero.
+ *
+ * - `"actions": "prop:x.json"` → tramo `#/actions` de `x.json`; los tramos de x.json van dentro.
+ * - Un valor con varios ficheros (`files`) → un tramo por fichero: `#/ohconfi18n/x.es.json`.
+ * - Las herencias (`$$extends`) se mezclan en el objeto y no forman un bloque propio: no tienen tramo,
+ *   pero los tramos de lo heredado sí salen, en el objeto donde se mezclan.
+ */
+export function composeRegions(node: JmNode, pointer = '#'): JmComposeRegion[] {
+  const regions: JmComposeRegion[] = [];
+  if (node.status !== 'loaded') {
+    return regions;
+  }
+  if (node.virtual) {
+    for (const child of node.children) {
+      const childPointer = `${pointer}/${escapePointer(child.file)}`;
+      regions.push(...composeRegions(child, childPointer));
+    }
+    return regions;
+  }
+  for (const child of node.children) {
+    if (child.status !== 'loaded' || !child.reference) {
+      continue;
+    }
+    const segments = child.reference.segments.map((segment) => escapePointer(String(segment)));
+    if (child.reference.merge) {
+      regions.push(...composeRegions(child, [pointer, ...segments.slice(0, -1)].join('/')));
+      continue;
+    }
+    const childPointer = [pointer, ...segments, ...(child.reference.multiple ? [escapePointer(child.file)] : [])].join('/');
+    regions.push({ pointer: childPointer, file: child.file, nodeId: child.id, internal: !!child.internal });
+    regions.push(...composeRegions(child, childPointer));
+  }
+  return regions;
+}
+
+function escapePointer(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
 }
 
 /** Bloques internos del mismo fichero que se han colocado en algún sitio (a cualquier profundidad). */

@@ -12,6 +12,7 @@ export * from './lib/models/search.model';
 export * from './lib/models/broken-reference.model';
 export * from './lib/models/parents-tree.model';
 export * from './lib/models/rename.model';
+export * from './lib/models/compose-region.model';
 export * from './lib/core/reference-finder';
 export * from './lib/core/json-tree-builder';
 export * from './lib/core/compose';

@@ -170,7 +170,7 @@
           #contentViewer
           [value]="node.content"
           [defaultDepth]="2"
-          [actions]="canExtract(node) ? lineActions : []"
+          [actions]="lineActionsFor(node)"
           (lineAction)="onLineAction($event)"
         ></jv-json-viewer>
       </div>
@@ -192,7 +192,7 @@
         (click)="startEdit()"
       >Editar</button>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
-      <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos</span>
+      <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos · en gris, lo que viene de otro fichero (pulsa su etiqueta para abrirlo)</span>
       <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
       <strong *ngIf="expanded === 'help'">Guía de uso</strong>
       <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName) }}</strong>
@@ -215,10 +215,16 @@
         *ngIf="expanded === 'content'"
         [value]="selected?.content"
         [defaultDepth]="3"
-        [actions]="selected && canExtract(selected) ? lineActions : []"
+        [actions]="lineActionsFor(selected)"
         (lineAction)="onLineAction($event)"
       ></jv-json-viewer>
-      <jv-json-viewer *ngIf="expanded === 'compose'" [value]="composed" [defaultDepth]="3"></jv-json-viewer>
+      <jv-json-viewer
+        *ngIf="expanded === 'compose'"
+        [value]="composed"
+        [defaultDepth]="3"
+        [regions]="composedRegions"
+        (regionSelect)="onComposeRegionSelect($event)"
+      ></jv-json-viewer>
       <jv-json-viewer *ngIf="expanded === 'config'" [value]="configPreview" [defaultDepth]="5"></jv-json-viewer>
       <jv-json-viewer
         *ngIf="expanded === 'edit'"
@@ -226,6 +232,8 @@
         [value]="selected?.content"
         [defaultDepth]="3"
         [editable]="true"
+        [actions]="selected ? [openFileAction] : []"
+        (lineAction)="onLineAction($event)"
         (valueEdit)="onContentEdit($event)"
       ></jv-json-viewer>
       <div class="broken" *ngIf="expanded === 'broken'">

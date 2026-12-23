@@ -402,6 +402,8 @@ Mapa: antes, `app.widget.hijo.json → app.widget.base.json` (campo `$$extends`,
 
 Mapa: desaparece la arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
 
+**Ir al fichero.** En cualquier línea que apunta a otro fichero, como `"actions": "prop:widget.actions.json"`, el botón **Ir al fichero** (icono de enlace) selecciona `widget.actions.json`, lo centra en el mapa y lo abre en **modo edición**. Sale siempre, también sin CSV ni JSON abierto, en el visor del panel, a pantalla completa y en el propio visor de edición (antes de pulsar Editar), así que se puede ir de un fichero a otro. Funciona con cualquier regla (`prop:`, claves que terminan en `prop`, `$$extend`…) y con JSON internos. Si el fichero no existe (referencia rota), lo selecciona y lo dice, sin abrir el editor; en una línea que no apunta a nada no hace nada y lo dice.
+
 **Cambiar `visible` a true / false.** Con un CSV o un JSON abierto, en la línea de una propiedad `"visible"` aparece el botón del ojo. Si el valor es booleano lo invierte (`true` ↔ `false`); si es el texto `"true"` o `"false"`, lo convierte en su booleano; cualquier otro valor pasa a `true`. Queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Usa la propiedad `keys` de las acciones de línea de `@robequiron/json-viewer` 1.3 (`keys: ['visible']`); con una versión anterior el botón sale en todos los valores, pero solo actúa en `visible`.
 
 ```json
@@ -695,6 +697,26 @@ const completo = composeNode(nodo);
 - No modifica el árbol: devuelve una copia.
 
 En la demo, el cuarto botón de las acciones abre el JSON compuesto del item en el visor (json-viewer) a pantalla completa, sin abrir otra ventana.
+
+### De qué fichero viene cada tramo del compuesto (`composeRegions`)
+
+`composeRegions(nodo)` dice qué tramos del JSON compuesto (`composeNode`) vienen de otro fichero: `{ pointer, file, nodeId, internal }`. Se pasa al visor como `[regions]` de `@robequiron/json-viewer` 1.4, que pinta esos tramos con **fondo gris** y una **etiqueta** con el nombre del fichero; al pulsarla (`regionSelect`) la demo abre ese fichero en modo edición y lo centra en el mapa. Los tramos anidados se ven más oscuros.
+
+```ts
+import { composeNode, composeRegions } from '@robequiron/json-map';
+
+this.composed = composeNode(node);
+this.regions = composeRegions(node).map((tramo) => ({ pointer: tramo.pointer, label: tramo.file, data: tramo.nodeId }));
+```
+
+```html
+<jv-json-viewer [value]="composed" [regions]="regions" (regionSelect)="abrir($event.data)"></jv-json-viewer>
+```
+
+Ejemplo: `widget.reports.json` = `{ "defaultAction": true, "actions": "prop:widget.reports.actions.config.json" }` da el tramo `{ pointer: '#/actions', file: 'widget.reports.actions.config.json' }`. Mapa: arista `widget.reports.json → widget.reports.actions.config.json`, campo `actions`, cardinalidad 1.
+
+- Un valor que apunta a varios ficheros (`files`, como `ohconfi18n`) da un tramo por fichero: `#/ohconfi18n/app.i18n.es.json`.
+- Una herencia (`$$extend`) se mezcla en el objeto y no tiene tramo propio; los tramos de lo heredado sí salen.
 
 ### Qué trae cada nodo (`JmNode`)
 

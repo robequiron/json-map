@@ -15,6 +15,7 @@ import {
   JsonTreeLoaderService,
   buildMapReport,
   compileRules,
+  composeRegions,
   compileRenames,
   renameKeys,
   JmRenameChange,
@@ -24,7 +25,7 @@ import {
   findBrokenReferences,
   reportToHtml,
 } from '@robequiron/json-map';
-import { JsonViewerComponent, JvLineAction, JvLineActionEvent } from '@robequiron/json-viewer';
+import { JsonViewerComponent, JvLineAction, JvLineActionEvent, JvRegion } from '@robequiron/json-viewer';
 import { ConfirmationService } from 'primeng/api';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
@@ -150,6 +151,16 @@ export class AppComponent implements OnInit {
    * Acción de línea del visor (json-viewer 1.2): en objetos y arrays, copia el bloque, lo lleva a un fichero
    * nuevo del CSV y deja en su sitio `"prop:fichero-nuevo.json"`.
    */
+  /**
+   * Acción de línea "Ir al fichero": en `"actions": "prop:widget.actions.json"` abre widget.actions.json en
+   * modo edición. Sale siempre (también sin CSV), no solo con un documento abierto.
+   */
+  readonly openFileAction: JvLineAction = {
+    name: 'openFile',
+    icon: 'pi pi-external-link',
+    title: 'Ir al fichero al que apunta esta línea y abrirlo para editar',
+    kinds: ['primitive'],
+  };
   readonly lineActions: JvLineAction[] = [
     {
       name: 'extractFile',
@@ -189,6 +200,8 @@ export class AppComponent implements OnInit {
   readonly demoVersion = '1.0.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
+  /** Tramos del JSON compuesto que vienen de otro fichero: fondo gris y etiqueta para ir a él. */
+  composedRegions: JvRegion[] = [];
 
   private folderContents: Record<string, unknown> = {};
   /** Texto del JSON abierto tal como está en disco (o como se guardó), para saber si hay cambios. */
@@ -255,6 +268,12 @@ export class AppComponent implements OnInit {
         // Se muestra en el visor a pantalla completa, sin abrir otra ventana.
         this.selected = node;
         this.composed = composeNode(node);
+        this.composedRegions = composeRegions(node).map((region) => ({
+          pointer: region.pointer,
+          label: region.file,
+          title: `Viene de ${region.file}${region.internal ? ' (JSON interno)' : ''}. Pulsa para abrirlo y editarlo`,
+          data: region.nodeId,
+        }));
         this.expanded = 'compose';
         break;
       }
@@ -1010,6 +1029,10 @@ export class AppComponent implements OnInit {
    * fichero nuevo, con un nombre propuesto (fichero padre + propiedad).
    */
   onLineAction(event: JvLineActionEvent): void {
+    if (event.action.name === 'openFile') {
+      this.openReference(event);
+      return;
+    }
     if (event.action.name === 'toggleBoolean') {
       this.toggleBoolean(event);
       return;
@@ -1052,6 +1075,62 @@ export class AppComponent implements OnInit {
       return node.status === 'loaded' && !node.virtual && (!!node.internal || node.file === this.jsonDocName);
     }
     return this.csvText !== null && node.status === 'loaded' && !node.internal && !node.virtual && node.file in this.folderContents;
+  }
+
+  /** Acciones de línea del visor para un item: "Ir al fichero" siempre; las de editar, con un CSV o JSON abierto. */
+  lineActionsFor(node: JmNode | null): JvLineAction[] {
+    if (!node) {
+      return [];
+    }
+    return this.canExtract(node) ? [this.openFileAction, ...this.lineActions] : [this.openFileAction];
+  }
+
+  /**
+   * Acción "Ir al fichero": busca el hijo del item que sale de esa línea, lo selecciona, lo centra en el
+   * mapa y lo abre en modo edición.
+   */
+  openReference(event: JvLineActionEvent): void {
+    const parent = this.selected;
+    const child = parent ? this.childAtPointer(parent, event.pointer) : null;
+    if (!parent || !child) {
+      this.lastAction = `${event.path}: esta línea no apunta a ningún fichero`;
+      return;
+    }
+    this.selected = child;
+    this.map?.focusNode(child.id);
+    if (child.status !== 'loaded') {
+      this.expanded = null;
+      this.lastAction = `${child.file}: no se puede abrir (${child.status === 'error' ? 'no existe o no se ha podido cargar' : child.status})`;
+      return;
+    }
+    this.lastAction = `${parent.file} → ${child.file}`;
+    this.startEdit();
+  }
+
+  /** Etiqueta de un tramo del JSON compuesto: abre ese fichero en modo edición y lo centra en el mapa. */
+  onComposeRegionSelect(region: JvRegion): void {
+    const target = this.tree ? findById(this.tree, String(region.data)) : null;
+    if (!target) {
+      this.lastAction = `${region.label}: no está en el mapa`;
+      return;
+    }
+    this.selected = target;
+    this.map?.focusNode(target.id);
+    this.lastAction = `compuesto → ${target.file}`;
+    this.startEdit();
+  }
+
+  /** Hijo de un item cuya referencia sale de la línea `pointer` (la misma ruta), o null. */
+  private childAtPointer(parent: JmNode, pointer: string): JmNode | null {
+    const segments = pointerSegments(pointer);
+    return (
+      parent.children.find(
+        (candidate) =>
+          !!candidate.reference &&
+          candidate.reference.segments.length === segments.length &&
+          candidate.reference.segments.every((segment, index) => String(segment) === segments[index]),
+      ) ?? null
+    );
   }
 
   /**
@@ -1826,6 +1905,19 @@ function downloadText(text: string, fileName: string): void {
 }
 
 /** Primer item del árbol (en orden) que es ese fichero, o null. */
+function findById(node: JmNode, id: string): JmNode | null {
+  if (node.id === id) {
+    return node;
+  }
+  for (const child of node.children) {
+    const found = findById(child, id);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
 function findByFile(node: JmNode, file: string): JmNode | null {
   if (node.file === file && !node.virtual) {
     return node;
