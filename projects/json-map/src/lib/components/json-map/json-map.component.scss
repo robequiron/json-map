@@ -104,6 +104,27 @@
   stroke-width: calc(var(--jm-border-width) * 2);
 }
 
+// Al arrastrar un nodo para ordenarlo, los nodos no responden al ratón ni enseñan sus botones.
+.jm-canvas--sorting {
+  cursor: grabbing;
+
+  .jm-node {
+    pointer-events: none;
+  }
+
+  .jm-overlay {
+    display: none;
+  }
+}
+
+.jm-node--sorting .jm-node__box {
+  stroke: var(--jm-selected-border);
+}
+
+.jm-drop-line {
+  fill: var(--jm-selected-border);
+}
+
 // Botón plegar/desplegar
 .jm-toggle__circle {
   fill: var(--jm-toggle-background);

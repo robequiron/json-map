@@ -39,7 +39,7 @@
   <button type="button" class="jm-search__btn" title="Cerrar el buscador (Esc)" aria-label="Cerrar el buscador" (click)="closeSearch()">✕</button>
 </div>
 
-<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" (wheel)="onWheel($event)" (mousedown)="onPanStart($event)">
+<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" [class.jm-canvas--sorting]="sortingId !== null" (wheel)="onWheel($event)" (mousedown)="onPanStart($event)">
   <g *ngIf="layout" [attr.transform]="transform">
     <!-- Líneas, debajo de los nodos -->
     <g *ngFor="let edge of layout.edges; trackBy: trackEdge" class="jm-edge" [ngClass]="'jm-edge--' + edge.status">
@@ -59,7 +59,9 @@
       [class.jm-node--selected]="item.node.id === selectedId"
       [class.jm-node--match]="isMatch(item)"
       [class.jm-node--current-match]="isCurrentMatch(item)"
+      [class.jm-node--sorting]="item.node.id === sortingId"
       [attr.transform]="'translate(' + item.x + ' ' + item.y + ')'"
+      (mousedown)="onSortStart(item, $event)"
       (click)="onNodeClick(item, $event)"
       (mouseenter)="onItemEnter(item)"
       (mouseleave)="onItemLeave()"
@@ -78,6 +80,17 @@
         <text class="jm-toggle__sign">{{ item.collapsed ? '+' : '−' }}</text>
       </g>
     </g>
+
+    <!-- Dónde quedaría el nodo que se arrastra -->
+    <rect
+      *ngIf="dropLine as line"
+      class="jm-drop-line"
+      [attr.x]="line.x"
+      [attr.y]="line.y - 2"
+      [attr.width]="line.width"
+      height="4"
+      rx="2"
+    ></rect>
 
     <!--
       Botones del item bajo el ratón (acciones arriba, navegación abajo). Se pintan en una capa

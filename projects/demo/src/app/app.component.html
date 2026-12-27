@@ -93,7 +93,9 @@
       [config]="mapConfig"
       [actions]="nodeActions"
       (nodeSelect)="onNodeSelect($event)"
+      [sortable]="sortable"
       (nodeAction)="onNodeAction($event)"
+      (nodeMove)="onNodeMove($event)"
       (searchChange)="onMapSearch($event)"
     ></jm-json-map>
   </section>

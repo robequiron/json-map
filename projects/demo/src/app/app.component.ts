@@ -9,6 +9,7 @@ import {
   JmNode,
   JmNodeAction,
   JmNodeActionEvent,
+  JmNodeMoveEvent,
   JmReferenceRule,
   JsonMapComponent,
   JsonTreeBuilder,
@@ -109,6 +110,8 @@ export class AppComponent implements OnInit {
   fullTree: JmNode | null = null;
   /** Ver → Mostrar ficheros aislados. Con false, la vista "#" no dibuja los aislados (el PDF sí los incluye). */
   showIsolated = true;
+  /** Se pueden arrastrar los nodos para cambiar su orden en el mapa. No cambia los ficheros. */
+  sortable = false;
   /** Herramientas → Referencias rotas: ficheros que alguien nombra y no se han podido cargar. */
   brokenRefs: JmBrokenReference[] = [];
   /**
@@ -241,6 +244,13 @@ export class AppComponent implements OnInit {
         this.nodeActions = [];
       },
     });
+  }
+
+  /** Cambia el orden de un nodo en el mapa. Al recargar vuelve al de los ficheros. */
+  onNodeMove({ parent, previousIndex, index }: JmNodeMoveEvent): void {
+    const [movedNode] = parent.children.splice(previousIndex, 1);
+    parent.children.splice(index, 0, movedNode);
+    this.mapConfig = { ...this.mapConfig };
   }
 
   /**
@@ -844,6 +854,12 @@ export class AppComponent implements OnInit {
             type: 'checkbox',
             checked: this.showIsolated,
             click: () => this.toggleIsolated(),
+          },
+          {
+            label: 'Ordenar arrastrando (solo en el mapa)',
+            type: 'checkbox',
+            checked: this.sortable,
+            click: () => (this.sortable = !this.sortable),
           },
           { type: 'separator' },
           ...[null, 1, 2].map(

@@ -23,7 +23,7 @@ La demo usa también **PrimeNG 15.4.1** (el `p-dropdown` con filtro del desplega
 
 ```bash
 npm install
-npm start            # arranca la demo en http://localhost:4200
+npm start            # arranca la demo en http://localhost:4201
 npm run build        # compila la librería en dist/json-map, lista para publicar
 ```
 
@@ -170,9 +170,11 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, o al cambiar `layout.initialExpandDepth` en `config` (p. ej. Ver → Desplegar N niveles), centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
 | Input | `zoomControls` | `boolean` | Botones de zoom arriba a la izquierda: − (alejar), el porcentaje actual (clic: vuelve al 100 %) y + (acercar). Respetan `zoom.min`/`zoom.max` y se ocultan con `zoom.enabled: false`. Por defecto `true` |
 | Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima; el círculo es como los demás botones del mapa (casita, zoom). Se agarra pulsando el círculo o cualquier punto del carril y se sube o baja manteniendo pulsado; el arrastre sigue aunque el cursor se salga de la barra (pointer events con captura), con ratón, trackpad o pantalla táctil. Cursor de mano abierta encima y cerrada al arrastrar. Solo sale si el mapa es más alto que la vista. Por defecto `true` |
+| Input | `sortable` | `boolean` | Permite arrastrar un nodo para cambiarlo de orden entre los de su nivel ([explicación](#ordenar-arrastrando-sortable)). Por defecto `false` |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
+| Output | `nodeMove` | `JmNodeMoveEvent` | Con `sortable`, se ha soltado un nodo en otra posición: `{ node, parent, previousIndex, index }` |
 | Output | `rootChange` | `JmNode \| null` | Ha cambiado la raíz mostrada: el item elegido, o `null` al volver al árbol completo |
 | Output | `searchChange` | `string` | Ha cambiado el texto del buscador |
 
@@ -182,6 +184,7 @@ Qué se puede hacer en el mapa:
 - **Botón `−` / `+`** a la derecha del nodo: pliega o despliega sus hijos.
 - **Rueda del ratón**: zoom, centrado en el puntero.
 - **Arrastrar el fondo**: mueve el mapa.
+- **Arrastrar un nodo**: mueve el mapa o, con `sortable`, cambia el nodo de orden.
 - **Pasar el ratón** por un nodo: muestra la URL completa y, si lo hay, el error, y enseña encima sus acciones.
 
 Cómo se ve cada estado:
@@ -223,6 +226,26 @@ Al pasar el ratón por un item, debajo aparecen hasta dos botones:
 - **⌂ Volver a la raíz:** vuelve a mostrar el árbol completo. Sale en todos los items mientras se está viendo una rama.
 
 Cada cambio emite `rootChange`. Desde código: `setRoot(nodo)` y `resetRoot()`. Si cambia `data`, se vuelve a la raíz del árbol. El buscador busca solo en la rama que se está viendo.
+
+### Ordenar arrastrando (`sortable`)
+
+Viene desactivado, porque al mostrar ficheros JSON el orden no se cambia. Con `[sortable]="true"`, al arrastrar un nodo arriba o abajo el nodo se mueve con su rama y sus líneas, y una marca señala dónde quedaría entre los de su nivel. **Esc** cancela, y cerca del borde el mapa se desplaza solo. Un nodo no se puede pasar a otro padre.
+
+El componente no cambia los datos: al soltar emite `nodeMove`, y la aplicación reordena `parent.children`. Para que se dibuje de nuevo sin perder el zoom ni la selección, se conserva el mismo objeto `data` y se renueva `config`:
+
+```html
+<jm-json-map [data]="tree" [config]="config" [sortable]="true" (nodeMove)="onNodeMove($event)"></jm-json-map>
+```
+
+```ts
+onNodeMove({ parent, previousIndex, index }: JmNodeMoveEvent): void {
+  const [movedNode] = parent.children.splice(previousIndex, 1);
+  parent.children.splice(index, 0, movedNode);
+  this.config = { ...this.config };
+}
+```
+
+En la demo se activa en **Ver → Ordenar arrastrando**. Solo cambia el orden en el mapa, no en los ficheros.
 
 ### Buscador
 
@@ -862,7 +885,7 @@ projects/
           json-node.model.ts                  JmNode, JmReference
           reference-rule.model.ts             JmReferenceRule, JmLoaderConfig
           map-config.model.ts                 JmTheme, JmLayoutOptions, JmZoomOptions, JmMapConfig
-          map-layout.model.ts                 JmLayout, JmLayoutNode, JmLayoutEdge, JmNodeToggleEvent
+          map-layout.model.ts                 JmLayout, JmLayoutNode, JmLayoutEdge, JmNodeToggleEvent, JmNodeMoveEvent
           node-action.model.ts                JmNodeAction, JmNodeActionEvent
         core/
           reference-finder.ts                 encuentra las referencias dentro de un JSON

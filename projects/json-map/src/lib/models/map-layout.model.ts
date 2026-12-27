@@ -76,6 +76,54 @@ export interface JmDragState {
   moved: boolean;
 }
 
+/** Evento `nodeMove`: se ha soltado un nodo en otra posición de su nivel. */
+export interface JmNodeMoveEvent {
+  /** Nodo que se ha movido. */
+  node: JmNode;
+  /** Su padre. Sus `children` siguen en el orden de antes: los cambia la aplicación. */
+  parent: JmNode;
+  /** Posición que tenía entre los hijos de `parent`. */
+  previousIndex: number;
+  /** Posición que tiene que tener. */
+  index: number;
+}
+
+/** Estado interno del arrastre de un nodo para cambiarlo de orden. */
+export interface JmSortState {
+  /** Nodo que se arrastra. */
+  node: JmNode;
+  /** Su padre. */
+  parent: JmNode;
+  /** Posición del ratón al empezar, en px de la ventana. */
+  startX: number;
+  /** Posición del ratón al empezar, en px de la ventana. */
+  startY: number;
+  /** Posición actual del ratón, en px de la ventana. */
+  pointerX: number;
+  /** Posición actual del ratón, en px de la ventana. */
+  pointerY: number;
+  /** Distancia del ratón a la esquina del nodo, en unidades del mapa. */
+  offsetX: number;
+  /** Distancia del ratón a la esquina del nodo, en unidades del mapa. */
+  offsetY: number;
+  /** True si el ratón ya se ha movido lo suficiente para contar como arrastre. */
+  moved: boolean;
+  /** Posición que tendría al soltarlo. */
+  index: number;
+  /** Disposición del mapa sin el arrastre. */
+  restLayout: JmLayout;
+}
+
+/** Línea que señala dónde quedaría un nodo al soltarlo, en unidades del mapa. */
+export interface JmDropLine {
+  /** Extremo izquierdo. */
+  x: number;
+  /** Altura. */
+  y: number;
+  /** Largo. */
+  width: number;
+}
+
 /** Botón de navegación que aparece debajo de un item: ver su rama o volver a la raíz. */
 export interface JmNavButton {
   /** `focus`: el item pasa a ser la raíz del mapa. `home`: se vuelve a la raíz del árbol completo. */

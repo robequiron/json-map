@@ -24,7 +24,6 @@ export function computeLayout(
   fontSize: number,
 ): JmLayout {
   const nodes: JmLayoutNode[] = [];
-  const edges: JmLayoutEdge[] = [];
   const columnWidths: number[] = [];
   let nextY = options.padding;
 
@@ -71,23 +70,41 @@ export function computeLayout(
     n.x = columnX[n.level];
   }
 
-  // Líneas: del lado derecho del padre al lado izquierdo de cada hijo.
-  const byId = new Map(nodes.map((n) => [n.node.id, n]));
-  for (const parent of nodes) {
-    if (parent.collapsed) {
-      continue;
-    }
-    for (const child of parent.node.children) {
-      const target = byId.get(child.id);
-      if (target) {
-        edges.push(buildEdge(parent, target));
-      }
-    }
-  }
-
   const width = columnX[columnX.length - 1] + columnWidths[columnWidths.length - 1] + options.padding;
   const height = nextY - options.verticalGap + options.padding;
-  return { nodes, edges, width, height };
+  return { nodes, edges: buildEdges(nodes), width, height };
+}
+
+/**
+ * Devuelve la disposición con una rama desplazada: el nodo, los que cuelgan de él y sus líneas. La rama queda
+ * dibujada encima de lo demás. Se usa mientras se arrastra un nodo.
+ */
+export function moveBranch(layout: JmLayout, branch: JmNode, offsetX: number, offsetY: number): JmLayout {
+  const branchIds = new Set<string>();
+  const collectIds = (node: JmNode): void => {
+    branchIds.add(node.id);
+    node.children.forEach(collectIds);
+  };
+  collectIds(branch);
+  const isInBranch = (item: JmLayoutNode): boolean => branchIds.has(item.node.id);
+  const nodes = [
+    ...layout.nodes.filter((item) => !isInBranch(item)),
+    ...layout.nodes.filter(isInBranch).map((item) => ({ ...item, x: item.x + offsetX, y: item.y + offsetY })),
+  ];
+  return { ...layout, nodes, edges: buildEdges(nodes) };
+}
+
+/** Líneas del lado derecho de cada padre al lado izquierdo de sus hijos. */
+function buildEdges(nodes: JmLayoutNode[]): JmLayoutEdge[] {
+  const itemsById = new Map(nodes.map((item) => [item.node.id, item]));
+  return nodes
+    .filter((parent) => !parent.collapsed)
+    .flatMap((parent) =>
+      parent.node.children.flatMap((child) => {
+        const target = itemsById.get(child.id);
+        return target ? [buildEdge(parent, target)] : [];
+      }),
+    );
 }
 
 /** Calcula el ancho del nodo según su texto y corta el texto con "…" si no cabe. */

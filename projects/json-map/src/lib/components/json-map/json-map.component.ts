@@ -7,27 +7,38 @@ import {
   HostListener,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import { resolveMapConfig, themeToCssVars } from '../../core/map-config';
-import { computeLayout, initialCollapsed } from '../../core/tree-layout';
+import { computeLayout, initialCollapsed, moveBranch } from '../../core/tree-layout';
 import { JmNode } from '../../models/json-node.model';
 import { JmNodeAction, JmNodeActionEvent } from '../../models/node-action.model';
 import { JmSearchScope } from '../../models/search.model';
 import { JmMapConfig, JmResolvedMapConfig } from '../../models/map-config.model';
 import {
   JmDragState,
+  JmDropLine,
   JmLayout,
   JmLayoutEdge,
   JmLayoutNode,
   JmNavButton,
+  JmNodeMoveEvent,
   JmNodeToggleEvent,
+  JmSortState,
 } from '../../models/map-layout.model';
 
 /** Movimiento mínimo (px) para que un arrastre no cuente como clic. */
 const DRAG_THRESHOLD = 3;
+/** Al arrastrar un nodo a menos de esta distancia (px) del borde de arriba o de abajo, el mapa se desplaza solo. */
+const EDGE_SIZE = 40;
+/** Cuánto se desplaza cada vez, en px, y cada cuánto, en ms. */
+const EDGE_STEP = 8;
+const EDGE_INTERVAL = 20;
+/** Separación entre el primer o el último nodo y la línea que señala el destino, en unidades del mapa. */
+const DROP_LINE_GAP = 8;
 const ZOOM_STEP = 1.1;
 /** Paso de los botones de zoom (+ y −): más grande que el de la rueda. */
 const ZOOM_BUTTON_STEP = 1.25;
@@ -72,7 +83,7 @@ const NAV_HOME: JmNavButton = { id: 'home', text: '⌂', title: 'Volver a la ra�
   styleUrls: ['./json-map.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class JsonMapComponent implements OnChanges {
+export class JsonMapComponent implements OnChanges, OnDestroy {
   /** Árbol que devuelve `JsonTreeLoaderService.loadTree(...)`. */
   @Input() data: JmNode | null = null;
   /** Tema, medidas y zoom. */
@@ -101,6 +112,11 @@ export class JsonMapComponent implements OnChanges {
    * por el mapa. Solo sale cuando el mapa es más alto que la vista.
    */
   @Input() verticalScroll = true;
+  /**
+   * Permite arrastrar un nodo arriba o abajo para cambiarlo de orden entre los de su nivel. Al soltarlo se
+   * emite `nodeMove`, y es la aplicación la que cambia los datos.
+   */
+  @Input() sortable = false;
 
   /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
   @Output() readonly nodeSelect = new EventEmitter<JmNode>();
@@ -108,6 +124,8 @@ export class JsonMapComponent implements OnChanges {
   @Output() readonly nodeToggle = new EventEmitter<JmNodeToggleEvent>();
   /** Se emite al pulsar una de las `actions` de un nodo, con la acción y el nodo. */
   @Output() readonly nodeAction = new EventEmitter<JmNodeActionEvent>();
+  /** Con `sortable`, se emite al soltar un nodo en otra posición de su nivel. */
+  @Output() readonly nodeMove = new EventEmitter<JmNodeMoveEvent>();
   /** Se emite al cambiar la raíz mostrada: el item elegido, o null al volver a la raíz del árbol. */
   @Output() readonly rootChange = new EventEmitter<JmNode | null>();
   /** Se emite al cambiar el texto buscado, para que la aplicación pueda buscar lo mismo en otros sitios (p. ej. en el visor del JSON). */
@@ -136,6 +154,8 @@ export class JsonMapComponent implements OnChanges {
   currentMatch = 0;
   /** Id del item que se está usando como raíz, o null si se muestra el árbol completo. */
   viewRootId: string | null = null;
+  /** Dónde quedaría el nodo que se arrastra, o null si no cambiaría de sitio. */
+  dropLine: JmDropLine | null = null;
 
   private matchSet = new Set<string>();
   private hoveredId: string | null = null;
@@ -144,6 +164,8 @@ export class JsonMapComponent implements OnChanges {
   private collapsed = new Set<string>();
   private drag: JmDragState | null = null;
   private suppressClick = false;
+  private sort: JmSortState | null = null;
+  private edgeTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly host: ElementRef<HTMLElement>, private readonly cdr: ChangeDetectorRef) {}
 
@@ -151,7 +173,19 @@ export class JsonMapComponent implements OnChanges {
     return `translate(${this.translateX} ${this.translateY}) scale(${this.scale})`;
   }
 
+  /** Id del nodo que se está arrastrando para cambiarlo de orden, o null. */
+  get sortingId(): string | null {
+    return this.sort?.moved ? this.sort.node.id : null;
+  }
+
+  ngOnDestroy(): void {
+    this.stopEdgeScroll();
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['data'] || (changes['sortable'] && !this.sortable)) {
+      this.cancelSort();
+    }
     if (changes['actions'] && (this.actions?.length ?? 0) > JM_MAX_NODE_ACTIONS) {
       console.warn(
         `[json-map] Se han configurado ${this.actions.length} acciones y el máximo es ${JM_MAX_NODE_ACTIONS}. ` +
@@ -603,11 +637,15 @@ export class JsonMapComponent implements OnChanges {
       return;
     }
     this.suppressClick = false;
+    if (this.sort) {
+      return;
+    }
     this.drag = { startX: event.clientX, startY: event.clientY, originX: this.translateX, originY: this.translateY, moved: false };
   }
 
   @HostListener('window:mousemove', ['$event'])
   onPanMove(event: MouseEvent): void {
+    this.moveSort(event);
     if (!this.drag) {
       return;
     }
@@ -624,8 +662,48 @@ export class JsonMapComponent implements OnChanges {
   @HostListener('window:mouseup')
   onPanEnd(): void {
     // Si ha habido arrastre, el clic que llega justo después no selecciona nodos.
-    this.suppressClick = !!this.drag?.moved;
+    this.suppressClick = !!this.drag?.moved || !!this.sort?.moved;
     this.drag = null;
+    this.dropNode();
+  }
+
+  /** Con `sortable`, al pulsar un nodo que tiene hermanos se prepara para arrastrarlo. */
+  onSortStart(item: JmLayoutNode, event: MouseEvent): void {
+    const isToggle = (event.target as Element).closest('.jm-toggle') !== null;
+    if (!this.sortable || event.button !== 0 || item.isRoot || isToggle) {
+      return;
+    }
+    const parent = this.viewRoot && findParent(this.viewRoot, item.node.id);
+    if (!this.layout || !parent || parent.children.length < 2) {
+      return;
+    }
+    const pointer = this.toMapPoint(event.clientX, event.clientY);
+    this.suppressClick = false;
+    this.sort = {
+      node: item.node,
+      parent,
+      startX: event.clientX,
+      startY: event.clientY,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      offsetX: pointer.x - item.x,
+      offsetY: pointer.y - item.y,
+      moved: false,
+      index: parent.children.indexOf(item.node),
+      restLayout: this.layout,
+    };
+  }
+
+  /** Termina el arrastre de un nodo sin cambiar nada. */
+  @HostListener('window:keydown.escape')
+  @HostListener('window:blur')
+  cancelSort(): void {
+    this.stopEdgeScroll();
+    if (this.sort?.moved) {
+      this.layout = this.sort.restLayout;
+    }
+    this.sort = null;
+    this.dropLine = null;
   }
 
   trackNode(_: number, item: JmLayoutNode): string {
@@ -642,6 +720,95 @@ export class JsonMapComponent implements OnChanges {
 
   trackNav(_: number, button: JmNavButton): string {
     return button.id;
+  }
+
+  private moveSort(event: MouseEvent): void {
+    if (!this.sort) {
+      return;
+    }
+    if (event.buttons === 0) {
+      // Se ha soltado sin que llegara el aviso, por ejemplo fuera de la ventana.
+      this.cancelSort();
+      return;
+    }
+    this.sort.pointerX = event.clientX;
+    this.sort.pointerY = event.clientY;
+    const { startX, startY, moved } = this.sort;
+    if (!moved && Math.hypot(event.clientX - startX, event.clientY - startY) >= DRAG_THRESHOLD) {
+      this.sort.moved = true;
+      this.edgeTimer = setInterval(() => this.scrollAtEdge(), EDGE_INTERVAL);
+    }
+    this.updateSort();
+  }
+
+  private dropNode(): void {
+    const sort = this.sort;
+    this.cancelSort();
+    if (!sort?.moved) {
+      return;
+    }
+    const previousIndex = sort.parent.children.findIndex((child) => child.id === sort.node.id);
+    if (previousIndex >= 0 && previousIndex !== sort.index) {
+      this.nodeMove.emit({ node: sort.node, parent: sort.parent, previousIndex, index: sort.index });
+    }
+  }
+
+  /** Lleva la rama junto al ratón y calcula, por su altura, dónde quedaría al soltarla. */
+  private updateSort(): void {
+    if (!this.sort?.moved) {
+      return;
+    }
+    const { node, parent, pointerX, pointerY, offsetX, offsetY, restLayout } = this.sort;
+    const pointer = this.toMapPoint(pointerX, pointerY);
+    const restItem = findItem(restLayout, node.id);
+    if (restItem) {
+      this.layout = moveBranch(restLayout, node, pointer.x - offsetX - restItem.x, pointer.y - offsetY - restItem.y);
+    }
+    const otherItems = parent.children
+      .filter((child) => child.id !== node.id)
+      .flatMap((child) => findItem(restLayout, child.id) ?? []);
+    const index = otherItems.filter((item) => item.y + item.height / 2 < pointer.y).length;
+    this.sort.index = index;
+    const isSamePlace = index === parent.children.findIndex((child) => child.id === node.id);
+    this.dropLine = isSamePlace ? null : buildDropLine(otherItems[index - 1], otherItems[index]);
+  }
+
+  /** Con el ratón cerca del borde de arriba o de abajo, desplaza el mapa hasta que se ve el primero o el último del nivel. */
+  private scrollAtEdge(): void {
+    if (!this.sort) {
+      return;
+    }
+    const { parent, restLayout } = this.sort;
+    const firstItem = findItem(restLayout, parent.children[0].id);
+    const lastItem = findItem(restLayout, parent.children[parent.children.length - 1].id);
+    const { top, height } = this.host.nativeElement.getBoundingClientRect();
+    const pointerTop = this.sort.pointerY - top;
+    if (pointerTop < EDGE_SIZE && firstItem && firstItem.y * this.scale + this.translateY < EDGE_SIZE) {
+      this.translateY += EDGE_STEP;
+    } else if (
+      pointerTop > height - EDGE_SIZE &&
+      lastItem &&
+      (lastItem.y + lastItem.height) * this.scale + this.translateY > height - EDGE_SIZE
+    ) {
+      this.translateY -= EDGE_STEP;
+    } else {
+      return;
+    }
+    this.updateSort();
+    this.cdr.markForCheck();
+  }
+
+  private stopEdgeScroll(): void {
+    if (this.edgeTimer) {
+      clearInterval(this.edgeTimer);
+      this.edgeTimer = null;
+    }
+  }
+
+  /** Pasa un punto de la ventana a unidades del mapa. */
+  private toMapPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const { left, top } = this.host.nativeElement.getBoundingClientRect();
+    return { x: (clientX - left - this.translateX) / this.scale, y: (clientY - top - this.translateY) / this.scale };
   }
 
   private nodeMatches(node: JmNode, term: string): boolean {
@@ -673,6 +840,10 @@ export class JsonMapComponent implements OnChanges {
   private relayout(): void {
     const root = this.viewRoot;
     this.layout = root ? computeLayout(root, this.resolved.layout, this.collapsed, this.resolved.theme.fontSize) : null;
+    if (this.sort && this.layout) {
+      this.sort.restLayout = this.layout;
+      this.updateSort();
+    }
   }
 
   private afterRootChange(): void {
@@ -704,6 +875,35 @@ function findNode(node: JmNode, id: string): JmNode | null {
     }
   }
   return null;
+}
+
+function findItem(layout: JmLayout, id: string): JmLayoutNode | undefined {
+  return layout.nodes.find((item) => item.node.id === id);
+}
+
+/** Busca el padre de un nodo. */
+function findParent(node: JmNode, id: string): JmNode | null {
+  if (node.children.some((child) => child.id === id)) {
+    return node;
+  }
+  for (const child of node.children) {
+    const found = findParent(child, id);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** Línea entre dos nodos seguidos del mismo nivel. En los extremos solo hay uno. */
+function buildDropLine(previousItem: JmLayoutNode | undefined, nextItem: JmLayoutNode | undefined): JmDropLine | null {
+  const referenceItem = previousItem ?? nextItem;
+  if (!referenceItem) {
+    return null;
+  }
+  const start = previousItem ? previousItem.y + previousItem.height : referenceItem.y - 2 * DROP_LINE_GAP;
+  const end = nextItem ? nextItem.y : start + 2 * DROP_LINE_GAP;
+  return { x: referenceItem.x, y: (start + end) / 2, width: referenceItem.width };
 }
 
 /** True si algún nombre de propiedad o valor (texto, número o booleano) del JSON contiene `term` (ya en minúsculas). */
