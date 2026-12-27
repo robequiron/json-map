@@ -65,6 +65,10 @@ export interface JmTheme {
   matchBackground: string;
   /** Borde de un item que coincide con la búsqueda (más grueso en el resultado actual). */
   matchBorder: string;
+  /** Ancho de los botones de acción, en px. */
+  widthButton: string;  
+  /** Alto de los botones de acción, en px. */
+  heightButton: string;
 }
 
 /** Medidas y comportamiento de la disposición del árbol (de izquierda a derecha). */

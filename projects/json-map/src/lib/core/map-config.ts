@@ -8,6 +8,8 @@ export const JM_DEFAULT_THEME: JmTheme = {
   nodeBackground: '#ffffff',
   nodeBorder: '#94a3b8',
   nodeText: '#1e293b',
+  widthButton: '28px',
+  heightButton: '28px',
   nodeRadius: 8,
   borderWidth: 1.5,
   rootBackground: '#3b82f6',

@@ -160,6 +160,11 @@
 .jm-action {
   cursor: pointer;
 
+  i {
+    font-size: var(--jm-font-size);
+    }
+
+
   &:hover .jm-action__circle {
     fill: var(--jm-action-hover-background);
     stroke: var(--jm-action-hover-background);
@@ -316,8 +321,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--jm-width-button);
+  height: var(--jm-height-button);
   padding: 0;
   color: var(--jm-node-text);
   cursor: pointer;
@@ -340,8 +345,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--jm-width-button);
+  height: var(--jm-height-button);
   padding: 0;
   color: var(--jm-node-text);
   cursor: pointer;
