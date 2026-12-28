@@ -459,3 +459,18 @@ pre {
     white-space: nowrap;
   }
 }
+
+// Panel → Esquema: verde si el fichero cumple su esquema, rojo si no.
+.schema-state {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #15803d;
+
+  &--bad {
+    color: #b91c1c;
+  }
+
+  code {
+    font-size: 11px;
+  }
+}

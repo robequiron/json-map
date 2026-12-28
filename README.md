@@ -502,6 +502,24 @@ No se enlazan, aunque parezcan referencias:
 
 Mapa: aristas `app.widgets.config.json → app.i18n.es.json` y `→ app.i18n.en.json`, campo `ohconfi18n`, cardinalidad N. Con `composeNode`, `ohconfi18n` queda como `{ "app.i18n.es.json": {…}, "app.i18n.en.json": {…} }`. Para otro idioma, añade su plantilla a `files`.
 
+**Esquemas (`TYPE_SCHEMA` y `COD_SCHEMA`).** El CSV del servidor puede llevar un bloque de esquemas, entre las secciones y las propiedades, y en cada fila `property` una última columna `COD_SCHEMA` con el esquema que cumple ese fichero:
+
+```csv
+TYPE_SCHEMA;COD_SCHEMA;DESC_SCHEMA;VALUE_SCHEMA
+schema;APP.CAMPOS_EXTRA_SCHEMA;<descSchema>Campos extra del detalle</descSchema>;<valueSchema>{"$schema":"http://json-schema.org/draft-07/schema#","type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"label":{"type":"string"}},"required":["path","label"]}}</valueSchema>
+TYPE_PROPERTY;MODULE_CODE;SECTION_CODE;TYPE_PROP;COD_PROP;DESC_PROP;VALUE_PROP;COD_SCHEMA
+property;APP;GENERAL;JSON;app.widget.campos.json;<descProp>Ejemplo</descProp>;<valueProp>[{}]</valueProp>;APP.CAMPOS_EXTRA_SCHEMA
+```
+
+- La demo lee los esquemas (`serverCsvSchemas`) y a qué fichero va cada uno (`serverCsvSchemaByFile`), en `csv-import.ts`.
+- Valida cada fichero con esquema contra él (`validateAgainstSchema`, en `schema-validate.ts`, sin dependencias): `$ref` internos, `type`, `required`, `properties`, `additionalProperties: false`, `items`, `enum`, `const`, longitudes, mínimos y máximos, `pattern` y `allOf`/`anyOf`/`oneOf`. `format` no se comprueba. Se vuelve a validar cada vez que se reconstruye el mapa, también con lo editado sin guardar.
+- **Panel:** en un fichero con esquema sale **Esquema** con su código y descripción, y ✓ si lo cumple o ✗ con los errores. En el visor (panel, pantalla completa y edición) las líneas con error salen marcadas en rojo (`[errorPointers]`).
+- **Visor con esquema (json-viewer 1.5.1):** a los visores se les pasa el esquema del fichero (`[schema]`). En **Editar**, si el fichero tiene esquema, el diálogo no entra en modo texto: cada valor tiene su control (casilla para booleanos, lista para `enum`, añadir y quitar elementos de los arrays…) y cada cambio se aplica al momento, sin cerrar el diálogo. **Editar texto** (en la cabecera del diálogo) pasa al modo texto de siempre. Sin esquema, todo sigue igual.
+- **Herramientas → Validar con esquemas (N errores):** tabla con fichero, esquema, dónde (puntero) y error. Al pulsar un fichero se abre en el visor. Se pone en rojo si hay alguno; solo sale si el CSV tiene ficheros con esquema.
+- **Guardar:** el bloque de esquemas y la columna `COD_SCHEMA` se quedan tal cual. Comprobado con un CSV del servidor: sin cambios sale idéntico, y al editar el fichero con esquema solo cambia su `<valueProp>`.
+
+Con el ejemplo, `app.widget.campos.json` = `[{}]` da dos errores en `#/0`: falta `"path"` y falta `"label"`. El mapa no cambia: el esquema no es una referencia.
+
 #### 2. CSV genérico
 
 Una fila por fichero, con cabecera. El separador es `,` o `;` (se detecta en la cabecera), con comillas dobles como en RFC 4180 (`""` es una comilla). La columna `prop` es el nombre y `value` el JSON escapado (las mismas claves configurables que `nameKey`/`valueKey`).

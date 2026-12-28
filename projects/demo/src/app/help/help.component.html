@@ -83,6 +83,8 @@
   <pre>property;APP;GENERAL;JSON;app.widget.resumen.json;&lt;descProp&gt;Resumen&lt;/descProp&gt;;&lt;valueProp&gt;{{ '{' }}"elementos":5{{ '}' }}&lt;/valueProp&gt;;</pre>
   <p class="note">El JSON de cada fila va entre <code>&lt;valueProp&gt;</code> y <code>&lt;/valueProp&gt;</code>; <code>COD_PROP</code> es el nombre del fichero.</p>
 
+  <p><b>Esquemas.</b> Si el CSV trae esquemas (bloque <code>TYPE_SCHEMA</code>) y un fichero tiene el suyo en la última columna (<code>COD_SCHEMA</code>), el panel muestra el esquema y si el fichero lo cumple (✓) o no (✗ y los errores). Las líneas con error salen en rojo en el visor. <b>Herramientas → Validar con esquemas</b> lista todos los errores; al pulsar un fichero se abre. Se valida también lo editado sin guardar. Al <b>editar</b> un fichero con esquema, cada valor tiene su control (casillas, listas, añadir o quitar elementos) y los cambios se aplican al momento; para escribir el JSON a mano, <b>Editar texto</b>.</p>
+
   <h2 id="help-reglas">Cómo se enlazan (reglas)</h2>
   <p>Una referencia es un valor o una clave que nombra otro fichero. Las reglas por defecto:</p>
   <table>

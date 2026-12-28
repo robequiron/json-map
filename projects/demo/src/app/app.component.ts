@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { DemoDesktopBridge } from './models/desktop-bridge.model';
-import { csvToDocuments, serverCsvDefaults, updateCsvText } from './csv-import';
-import { DemoExtractTarget, DemoFileUsage, DemoJsonDocDirty, DemoNewCsvFile, DemoUndoStep } from './models/csv-file.model';
+import { csvToDocuments, serverCsvDefaults, updateCsvText, serverCsvSchemaByFile, serverCsvSchemas } from './csv-import';
+import { validateAgainstSchema } from './schema-validate';
+import { DemoCsvSchema, DemoExtractTarget, DemoFileUsage, DemoJsonDocDirty, DemoNewCsvFile, DemoSchemaIssue, DemoUndoStep } from './models/csv-file.model';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import {
   JmBrokenReference,
@@ -26,7 +27,7 @@ import {
   findBrokenReferences,
   reportToHtml,
 } from '@robequiron/json-map';
-import { JsonViewerComponent, JvLineAction, JvLineActionEvent, JvRegion } from '@robequiron/json-viewer';
+import { JsonViewerComponent, JvLineAction, JvLineActionEvent, JvRegion, JvSchema } from '@robequiron/json-viewer';
 import { ConfirmationService } from 'primeng/api';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
@@ -128,6 +129,12 @@ export class AppComponent implements OnInit {
   jsonDocName: string | null = null;
   /** Ruta del JSON en el ordenador (solo en la app de escritorio). Con ella, Guardar sobrescribe sin preguntar. */
   jsonDocPath: string | null = null;
+  /** Esquemas del CSV abierto (bloque TYPE_SCHEMA), por COD_SCHEMA. */
+  csvSchemas: Record<string, DemoCsvSchema> = {};
+  /** COD_SCHEMA de cada fichero del CSV (última columna de su fila property). */
+  schemaByFile: Record<string, string> = {};
+  /** Ficheros que no cumplen su esquema, con cada error (Herramientas → Validar con esquemas). */
+  schemaIssues: DemoSchemaIssue[] = [];
   /** Nombre del CSV abierto, para mostrarlo y como nombre al guardar. */
   csvName = '';
   /** Ruta del CSV en el ordenador (solo en la app de escritorio). Con ella, Guardar sobrescribe sin preguntar. */
@@ -198,7 +205,7 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'newFile' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'schemas' | 'newFile' | null = null;
   /** Versión de la demo, para Ayuda → Acerca de. */
   readonly demoVersion = '1.0.0';
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
@@ -207,6 +214,11 @@ export class AppComponent implements OnInit {
   composedRegions: JvRegion[] = [];
 
   private folderContents: Record<string, unknown> = {};
+  /** Punteros con error de esquema de cada fichero, para marcarlos en el visor ([errorPointers]). */
+  private schemaErrorPointers = new Map<string, Set<string>>();
+  private readonly noErrors = new Set<string>();
+  /** El visor de edición está en modo texto: al aplicar se cierra el diálogo; con los controles del esquema, no. */
+  private editingText = false;
   /** Texto del JSON abierto tal como está en disco (o como se guardó), para saber si hay cambios. */
   private jsonDocSavedText = '';
   /** Último cálculo de jsonDocDirty, para no convertir el JSON a texto en cada repintado. */
@@ -889,6 +901,15 @@ export class AppComponent implements OnInit {
           ...(this.desktop ? [] : [{ label: 'Input [config]', click: () => this.openTool('config') }]),
           ...(this.csvText === null ? [] : [{ label: 'Nuevo fichero…', click: () => this.openNewFile() }]),
           ...(this.jsonDocName === null ? [] : [{ label: 'Nuevo bloque interno…', click: () => this.openNewFile() }]),
+          ...(Object.keys(this.schemaByFile).length
+            ? [
+                {
+                  label: `Validar con esquemas (${this.schemaIssues.length} error${this.schemaIssues.length === 1 ? '' : 'es'})`,
+                  alert: this.schemaIssues.length > 0,
+                  click: () => (this.expanded = 'schemas'),
+                },
+              ]
+            : []),
           {
             label: `Referencias rotas (${this.brokenRefs.length})`,
             alert: this.brokenRefs.length > 0,
@@ -999,7 +1020,26 @@ export class AppComponent implements OnInit {
     }
     this.pushUndo(`Editar ${this.selected.file}`);
     this.writeContent(this.selected.file, !!this.selected.internal, value);
-    this.expanded = null;
+    // Un cambio desde un control del esquema (casilla, lista…) deja el diálogo abierto para seguir editando.
+    if (this.editingText) {
+      this.expanded = null;
+    }
+  }
+
+  /** El visor de edición entra o sale del modo texto. */
+  onEditingChange(editing: boolean): void {
+    if (editing) {
+      this.editingText = true;
+    } else {
+      // valueEdit llega justo al aplicar, antes de esto; se espera un momento para que onContentEdit lo vea.
+      setTimeout(() => (this.editingText = false));
+    }
+  }
+
+  /** Esquema del fichero para el visor ([schema] de json-viewer 1.5): con él marca errores y pone controles. */
+  viewerSchemaOf(file: string | undefined): JvSchema | null {
+    const code = file ? this.schemaByFile[file] : undefined;
+    return (code && (this.csvSchemas[code]?.schema as JvSchema)) || null;
   }
 
   /**
@@ -1143,6 +1183,62 @@ export class AppComponent implements OnInit {
       return;
     }
     this.expanded = 'content';
+  }
+
+  /** Esquema (COD_SCHEMA y descripción) de un fichero del CSV, o null si no tiene. */
+  schemaOf(file: string | undefined): DemoCsvSchema | null {
+    const code = file ? this.schemaByFile[file] : undefined;
+    if (!code) {
+      return null;
+    }
+    return this.csvSchemas[code] ?? { code, description: '(no está en el bloque de esquemas del CSV)', schema: null };
+  }
+
+  /** Errores de esquema de un fichero. */
+  schemaIssuesOf(file: string | undefined): DemoSchemaIssue[] {
+    return file ? this.schemaIssues.filter((issue) => issue.file === file) : [];
+  }
+
+  /** Punteros con error de esquema de un fichero, para [errorPointers] del visor (el mismo Set mientras no cambie). */
+  schemaErrorsOf(file: string | undefined): Set<string> {
+    return (file && this.schemaErrorPointers.get(file)) || this.noErrors;
+  }
+
+  /** Herramientas → Validar con esquemas: al pulsar un error, abre el fichero en el visor y marca la línea. */
+  openSchemaIssue(issue: DemoSchemaIssue): void {
+    const target = this.tree ? findByFile(this.tree, issue.file) : null;
+    if (!target) {
+      this.lastAction = `${issue.file}: no está en el mapa`;
+      return;
+    }
+    this.selected = target;
+    this.map?.focusNode(target.id);
+    this.expanded = 'content';
+  }
+
+  /**
+   * Valida cada fichero que tiene COD_SCHEMA contra su esquema (con el contenido actual, también lo editado
+   * sin guardar). Se repite cada vez que se reconstruye el mapa.
+   */
+  private validateSchemas(): void {
+    const issues: DemoSchemaIssue[] = [];
+    const pointers = new Map<string, Set<string>>();
+    for (const [file, code] of Object.entries(this.schemaByFile)) {
+      if (!(file in this.folderContents)) {
+        continue;
+      }
+      const schema = this.csvSchemas[code];
+      if (!schema) {
+        issues.push({ file, schema: code, pointer: '#', message: `el esquema ${code} no está en el CSV` });
+        continue;
+      }
+      for (const error of validateAgainstSchema(this.folderContents[file], schema.schema)) {
+        issues.push({ file, schema: code, ...error });
+        pointers.set(file, (pointers.get(file) ?? new Set<string>()).add(error.pointer));
+      }
+    }
+    this.schemaIssues = issues;
+    this.schemaErrorPointers = pointers;
   }
 
   /** Hijo de un item cuya referencia sale de la línea `pointer` (la misma ruta), o null. */
@@ -1656,6 +1752,8 @@ export class AppComponent implements OnInit {
     this.csvText = text;
     this.csvName = name;
     this.csvPath = path;
+    this.csvSchemas = serverCsvSchemas(text);
+    this.schemaByFile = serverCsvSchemaByFile(text);
     this.desktop?.setCsvDirty(false);
     this.folderContents = contents;
     this.folderFiles = Object.keys(contents).sort();
@@ -1720,6 +1818,10 @@ export class AppComponent implements OnInit {
   }
 
   private clearCsv(): void {
+    this.csvSchemas = {};
+    this.schemaByFile = {};
+    this.schemaIssues = [];
+    this.schemaErrorPointers = new Map();
     this.jsonDocName = null;
     this.jsonDocPath = null;
     this.jsonDocSavedText = '';
@@ -1756,6 +1858,7 @@ export class AppComponent implements OnInit {
     // Con una carpeta o un CSV se conocen todos los nombres, así que se busca el más parecido a cada uno.
     this.usageByFile = countUsages(tree);
     this.brokenRefs = findBrokenReferences(tree, this.source === 'folder' ? this.folderFiles : []);
+    this.validateSchemas();
     this.applyIsolatedFilter();
     this.loading = false;
     if (refocusFile) {
@@ -1782,8 +1885,11 @@ export class AppComponent implements OnInit {
       return;
     }
     this.expanded = 'edit';
-    // Espera a que se pinte el visor del diálogo y lo pone en modo edición.
-    setTimeout(() => this.editViewer?.edit());
+    // Con esquema, el visor se queda con un control en cada valor (casillas, listas…); el texto, con
+    // "Editar texto". Sin esquema, se pasa directamente a modo texto.
+    if (!this.viewerSchemaOf(this.selected.file)) {
+      setTimeout(() => this.editViewer?.edit());
+    }
   }
 
   /** Texto de Repeticiones para la plantilla. */

@@ -1,4 +1,4 @@
-import { DemoCsvDefaults, DemoNewCsvFile } from './models/csv-file.model';
+import { DemoCsvDefaults, DemoNewCsvFile, DemoCsvSchema } from './models/csv-file.model';
 
 /**
  * Importación de la configuración del servidor desde CSV.
@@ -98,9 +98,9 @@ export function csvToDocuments(text: string, nameKey: string, valueKey: string):
   return documents;
 }
 
-/** Filas property del CSV del servidor. */
+/** Filas property del CSV del servidor. El último grupo es COD_SCHEMA (opcional): el esquema que cumple. */
 const SERVER_PROPERTY_ROW =
-  /^property;([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);<descProp>([\s\S]*?)<\/descProp>;<valueProp>([\s\S]*?)<\/valueProp>;?[ \t]*\r?$/gm;
+  /^property;([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);([^;\r\n]*);<descProp>([\s\S]*?)<\/descProp>;<valueProp>([\s\S]*?)<\/valueProp>(?:;([^;\r\n]*))?;?[ \t]*\r?$/gm;
 
 /** Lee el CSV del servidor (formato 1 de la cabecera de este fichero). */
 export function serverCsvToDocuments(text: string): Record<string, unknown> {
@@ -213,4 +213,35 @@ function documentsToCsv(documents: Record<string, unknown>, nameKey: string, val
     ([file, content]) => `${quote(file)},${quote(typeof content === 'string' ? content : JSON.stringify(content))}`,
   );
   return [`${nameKey},${valueKey}`, ...rows].join('\r\n') + '\r\n';
+}
+
+/** Filas schema del CSV del servidor: `schema;COD_SCHEMA;<descSchema>…</descSchema>;<valueSchema>{…}</valueSchema>`. */
+const SERVER_SCHEMA_ROW =
+  /^schema;([^;\r\n]*);<descSchema>([\s\S]*?)<\/descSchema>;<valueSchema>([\s\S]*?)<\/valueSchema>;?[ \t]*\r?$/gm;
+
+/** Esquemas del CSV del servidor (bloque TYPE_SCHEMA), por COD_SCHEMA. Los que no son JSON válido se avisan y se ignoran. */
+export function serverCsvSchemas(text: string): Record<string, DemoCsvSchema> {
+  const schemas: Record<string, DemoCsvSchema> = {};
+  for (const match of text.replace(/^\uFEFF/, '').matchAll(SERVER_SCHEMA_ROW)) {
+    const [, code, description, value] = match;
+    try {
+      schemas[code.trim()] = { code: code.trim(), description: description.trim(), schema: JSON.parse(value) };
+    } catch {
+      console.warn(`[demo] El esquema ${code} del CSV no es un JSON válido; se ignora.`);
+    }
+  }
+  return schemas;
+}
+
+/** COD_SCHEMA de cada fichero (última columna de las filas property), solo de los que tienen uno. */
+export function serverCsvSchemaByFile(text: string): Record<string, string> {
+  const byFile: Record<string, string> = {};
+  for (const match of text.replace(/^\uFEFF/, '').matchAll(SERVER_PROPERTY_ROW)) {
+    const file = match[4].trim();
+    const code = (match[7] ?? '').trim();
+    if (file && code) {
+      byFile[file] = code;
+    }
+  }
+  return byFile;
 }

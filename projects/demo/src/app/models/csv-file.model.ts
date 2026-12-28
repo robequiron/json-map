@@ -63,3 +63,33 @@ export interface DemoJsonDocDirty {
   /** Si había cambios. */
   dirty: boolean;
 }
+
+/** Esquema del CSV del servidor (fila schema del bloque TYPE_SCHEMA). */
+export interface DemoCsvSchema {
+  /** COD_SCHEMA. Ej.: `RTEP.ALERT.DETAIL.EXTRA_COLUMNS_SCHEMA`. */
+  code: string;
+  /** DESC_SCHEMA (lo que hay entre <descSchema> y </descSchema>). */
+  description: string;
+  /** El JSON Schema (VALUE_SCHEMA). */
+  schema: unknown;
+}
+
+/** Un error de validación de un fichero contra su esquema. */
+export interface DemoSchemaIssue {
+  /** Fichero que no cumple. */
+  file: string;
+  /** COD_SCHEMA del esquema. */
+  schema: string;
+  /** Puntero del valor con el error, como en json-viewer: `#/0/path`. */
+  pointer: string;
+  /** Qué falla. Ej.: `falta "path"`. */
+  message: string;
+}
+
+/** Error de `validateAgainstSchema`: dónde está y qué falla. */
+export interface DemoSchemaError {
+  /** Puntero del valor: `#/0/path`. */
+  pointer: string;
+  /** Qué falla. */
+  message: string;
+}

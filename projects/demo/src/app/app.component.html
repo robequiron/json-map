@@ -145,6 +145,25 @@
             (click)="showParentsView(node)"
           ><i class="pi pi-sitemap" aria-hidden="true"></i></button>
         </dd>
+        <ng-container *ngIf="schemaOf(node.file) as nodeSchema">
+          <dt>Esquema</dt>
+          <dd>
+            <code>{{ nodeSchema.code }}</code>
+            <span class="hint"> · {{ nodeSchema.description }}</span>
+            <div class="schema-state" [class.schema-state--bad]="schemaIssuesOf(node.file).length > 0">
+              <ng-container *ngIf="schemaIssuesOf(node.file) as nodeIssues">
+                <ng-container *ngIf="nodeIssues.length === 0">✓ Cumple el esquema</ng-container>
+                <ng-container *ngIf="nodeIssues.length > 0">
+                  ✗ {{ nodeIssues.length }} error{{ nodeIssues.length === 1 ? '' : 'es' }}:
+                  <span *ngFor="let issue of nodeIssues.slice(0, 3); let last = last">
+                    <code>{{ issue.pointer }}</code> {{ issue.message }}{{ last ? '' : ';' }}
+                  </span>
+                  <span *ngIf="nodeIssues.length > 3">…</span>
+                </ng-container>
+              </ng-container>
+            </div>
+          </dd>
+        </ng-container>
         <ng-container *ngIf="node.reference as ref">
           <dt>Propiedad</dt>
           <dd>{{ ref.property }}<span *ngIf="ref.rawProperty !== ref.property"> ({{ ref.rawProperty }})</span></dd>
@@ -172,6 +191,8 @@
           #contentViewer
           [value]="node.content"
           [defaultDepth]="2"
+          [errorPointers]="schemaErrorsOf(node.file)"
+          [schema]="viewerSchemaOf(node.file)"
           [actions]="lineActionsFor(node)"
           (lineAction)="onLineAction($event)"
         ></jv-json-viewer>
@@ -198,6 +219,8 @@
       <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
       <strong *ngIf="expanded === 'help'">Guía de uso</strong>
       <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName) }}</strong>
+      <strong *ngIf="expanded === 'schemas'">Validar con esquemas ({{ schemaIssues.length }} error{{ schemaIssues.length === 1 ? '' : 'es' }})</strong>
+      <span class="hint" *ngIf="expanded === 'schemas'">ficheros del CSV que no cumplen su esquema (COD_SCHEMA)</span>
       <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
       <span class="hint" *ngIf="expanded === 'broken'">ficheros que algún JSON nombra y no se han podido cargar</span>
       <strong *ngIf="expanded === 'config'">Input [config]</strong>
@@ -207,7 +230,11 @@
         <button type="button" class="link" (click)="resetRules()">Restaurar original</button>
       </ng-container>
       <strong *ngIf="expanded === 'edit'">Editar {{ selected?.file }}</strong>
-      <span class="hint" *ngIf="expanded === 'edit'">Ctrl/⌘ + Enter aplica · los cambios se quedan en memoria, no en el fichero</span>
+      <span class="hint" *ngIf="expanded === 'edit'">
+        <ng-container *ngIf="viewerSchemaOf(selected?.file)">Con esquema: cambia cada valor desde su línea, o </ng-container>
+        <button *ngIf="viewerSchemaOf(selected?.file)" type="button" class="link" (click)="editViewer?.edit()">Editar texto</button>
+        Ctrl/⌘ + Enter aplica · los cambios quedan sin guardar hasta Ctrl/⌘ + S
+      </span>
       <span class="spacer"></span>
       <span class="hint">Esc para cerrar</span>
       <button type="button" (click)="expanded = null">Cerrar</button>
@@ -216,6 +243,8 @@
       <jv-json-viewer
         *ngIf="expanded === 'content'"
         [value]="selected?.content"
+        [errorPointers]="schemaErrorsOf(selected?.file)"
+        [schema]="viewerSchemaOf(selected?.file)"
         [defaultDepth]="3"
         [actions]="lineActionsFor(selected)"
         (lineAction)="onLineAction($event)"
@@ -232,8 +261,11 @@
         *ngIf="expanded === 'edit'"
         #editViewer
         [value]="selected?.content"
+        [errorPointers]="schemaErrorsOf(selected?.file)"
+        [schema]="viewerSchemaOf(selected?.file)"
         [defaultDepth]="3"
         [editable]="true"
+        (editingChange)="onEditingChange($event)"
         [actions]="selected ? [openFileAction] : []"
         (lineAction)="onLineAction($event)"
         (valueEdit)="onContentEdit($event)"
@@ -266,6 +298,28 @@
                   <code>{{ use.file }}</code> <span class="hint">· {{ use.property }}</span>
                 </div>
               </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="broken" *ngIf="expanded === 'schemas'">
+        <p class="hint" *ngIf="schemaIssues.length === 0">Todos los ficheros con esquema lo cumplen.</p>
+        <p class="hint" *ngIf="schemaIssues.length > 0">Pulsa un fichero para abrirlo; las líneas con error salen marcadas en rojo.</p>
+        <table *ngIf="schemaIssues.length > 0">
+          <thead>
+            <tr>
+              <th>Fichero</th>
+              <th>Esquema</th>
+              <th>Dónde</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let issue of schemaIssues">
+              <td><button type="button" class="link" (click)="openSchemaIssue(issue)"><code>{{ issue.file }}</code></button></td>
+              <td><code>{{ issue.schema }}</code></td>
+              <td><code>{{ issue.pointer }}</code></td>
+              <td>{{ issue.message }}</td>
             </tr>
           </tbody>
         </table>
