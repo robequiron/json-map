@@ -6,6 +6,7 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  NgZone,
   OnChanges,
   OnDestroy,
   Output,
@@ -19,6 +20,7 @@ import { JmNodeAction, JmNodeActionEvent } from '../../models/node-action.model'
 import { JmSearchScope } from '../../models/search.model';
 import { JmMapConfig, JmResolvedMapConfig } from '../../models/map-config.model';
 import {
+  JmBox,
   JmDragState,
   JmDropLine,
   JmLayout,
@@ -28,6 +30,7 @@ import {
   JmNodeMoveEvent,
   JmNodeToggleEvent,
   JmSortState,
+  JmVisibleLayout,
 } from '../../models/map-layout.model';
 
 /** Movimiento mínimo (px) para que un arrastre no cuente como clic. */
@@ -167,7 +170,88 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   private sort: JmSortState | null = null;
   private edgeTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private readonly host: ElementRef<HTMLElement>, private readonly cdr: ChangeDetectorRef) {}
+  /** Último cálculo de `visible`, y con qué vista se hizo (para no repetirlo si no ha cambiado). */
+  private visibleCache: JmVisibleLayout = { nodes: [], edges: [] };
+  private visibleKey = '';
+  private visibleLayoutRef: JmLayout | null = null;
+  /** Caja de cada línea, sacada de su trazado; se calcula una vez por layout. */
+  private edgeBoxes = new WeakMap<JmLayoutEdge, JmBox>();
+  /** Hay un repintado pedido para el próximo frame (arrastre y rueda). */
+  private framePending = false;
+  private readonly removeWindowListeners: (() => void)[] = [];
+
+  constructor(
+    private readonly host: ElementRef<HTMLElement>,
+    private readonly cdr: ChangeDetectorRef,
+    private readonly zone: NgZone,
+  ) {
+    // Mover el ratón por la ventana y la rueda se escuchan fuera de Angular: así no se revisa toda la
+    // aplicación en cada movimiento (con CSV grandes se quedaba colgada). Solo se repinta el mapa, una
+    // vez por frame.
+    this.zone.runOutsideAngular(() => {
+      const onMove = (event: MouseEvent): void => this.onPanMove(event);
+      const onUp = (): void => {
+        if (this.drag || this.sort) {
+          this.zone.run(() => {
+            this.onPanEnd();
+            this.cdr.markForCheck();
+          });
+        }
+      };
+      const onWheel = (event: WheelEvent): void => {
+        if ((event.target as Element | null)?.closest?.('svg.jm-canvas')) {
+          this.onWheel(event);
+        }
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      host.nativeElement.addEventListener('wheel', onWheel, { passive: false });
+      this.removeWindowListeners.push(
+        () => window.removeEventListener('mousemove', onMove),
+        () => window.removeEventListener('mouseup', onUp),
+        () => host.nativeElement.removeEventListener('wheel', onWheel),
+      );
+    });
+  }
+
+  /**
+   * Solo los nodos y líneas que caen dentro de la vista, con un margen de media pantalla. Con mapas de
+   * cientos de ficheros, pintar solo lo visible es lo que hace que moverse sea fluido.
+   */
+  get visible(): JmVisibleLayout {
+    const layout = this.layout;
+    if (!layout) {
+      return this.visibleCache;
+    }
+    const host = this.host.nativeElement;
+    const width = host.clientWidth || 1200;
+    const height = host.clientHeight || 800;
+    const key = `${this.translateX}|${this.translateY}|${this.scale}|${width}|${height}|${this.sort?.node.id ?? ''}`;
+    if (key === this.visibleKey && this.visibleLayoutRef === layout) {
+      return this.visibleCache;
+    }
+    const marginX = width / 2;
+    const marginY = height / 2;
+    const view: JmBox = {
+      left: (-this.translateX - marginX) / this.scale,
+      top: (-this.translateY - marginY) / this.scale,
+      right: (width - this.translateX + marginX) / this.scale,
+      bottom: (height - this.translateY + marginY) / this.scale,
+    };
+    const sortingId = this.sort?.node.id;
+    this.visibleCache = {
+      nodes: layout.nodes.filter(
+        (item) =>
+          item.node.id === sortingId ||
+          item.node.id === this.hoveredId ||
+          overlaps(view, { left: item.x, top: item.y, right: item.x + item.width, bottom: item.y + item.height }),
+      ),
+      edges: layout.edges.filter((edge) => overlaps(view, this.edgeBox(edge))),
+    };
+    this.visibleKey = key;
+    this.visibleLayoutRef = layout;
+    return this.visibleCache;
+  }
 
   get transform(): string {
     return `translate(${this.translateX} ${this.translateY}) scale(${this.scale})`;
@@ -179,6 +263,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.removeWindowListeners.forEach((remove) => remove());
     this.stopEdgeScroll();
   }
 
@@ -598,12 +683,48 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     const { min, max } = this.resolved.zoom;
     const next = Math.min(max, Math.max(min, this.scale * (event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP)));
     // Mantiene fijo el punto que está bajo el ratón.
-    const rect = (event.currentTarget as Element).getBoundingClientRect();
+    // Se escucha en el host (fuera de Angular): la posición se mide sobre el lienzo.
+    const canvas = (event.target as Element).closest('svg.jm-canvas') ?? this.host.nativeElement;
+    const rect = canvas.getBoundingClientRect();
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
     this.translateX = px - (px - this.translateX) * (next / this.scale);
     this.translateY = py - (py - this.translateY) * (next / this.scale);
     this.scale = next;
+    this.repaintNextFrame();
+  }
+
+  /**
+   * Repinta solo este mapa en el próximo frame (no toda la aplicación). Lo usan el arrastre y la rueda,
+   * que se escuchan fuera de Angular.
+   */
+  private repaintNextFrame(): void {
+    if (this.framePending) {
+      return;
+    }
+    this.framePending = true;
+    requestAnimationFrame(() => {
+      this.framePending = false;
+      this.cdr.detectChanges();
+    });
+  }
+
+  /** Caja de una línea, a partir de los números de su trazado (se calcula una vez por línea). */
+  private edgeBox(edge: JmLayoutEdge): JmBox {
+    let box = this.edgeBoxes.get(edge);
+    if (!box) {
+      const numbers = (edge.path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+      const xs = numbers.filter((_value, index) => index % 2 === 0);
+      const ys = numbers.filter((_value, index) => index % 2 === 1);
+      box = {
+        left: Math.min(...xs, edge.labelX - 200),
+        right: Math.max(...xs, edge.labelX),
+        top: Math.min(...ys, edge.labelY - 20),
+        bottom: Math.max(...ys, edge.labelY + 20),
+      };
+      this.edgeBoxes.set(edge, box);
+    }
+    return box;
   }
 
   /** Mueve la vista en vertical para que su centro quede a la altura del mapa que marca el ratón en el carril. */
@@ -643,9 +764,14 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     this.drag = { startX: event.clientX, startY: event.clientY, originX: this.translateX, originY: this.translateY, moved: false };
   }
 
-  @HostListener('window:mousemove', ['$event'])
+  /** Se escucha fuera de Angular (ver constructor): el arrastre de la vista solo repinta el mapa. */
   onPanMove(event: MouseEvent): void {
-    this.moveSort(event);
+    if (this.sort) {
+      this.zone.run(() => {
+        this.moveSort(event);
+        this.cdr.markForCheck();
+      });
+    }
     if (!this.drag) {
       return;
     }
@@ -657,9 +783,9 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     this.drag.moved = true;
     this.translateX = this.drag.originX + dx;
     this.translateY = this.drag.originY + dy;
+    this.repaintNextFrame();
   }
 
-  @HostListener('window:mouseup')
   onPanEnd(): void {
     // Si ha habido arrastre, el clic que llega justo después no selecciona nodos.
     this.suppressClick = !!this.drag?.moved || !!this.sort?.moved;
@@ -918,4 +1044,9 @@ function contentIncludes(value: unknown, term: string): boolean {
     return value.some((item) => contentIncludes(item, term));
   }
   return Object.entries(value).some(([key, item]) => key.toLowerCase().includes(term) || contentIncludes(item, term));
+}
+
+/** Si dos cajas se tocan. */
+function overlaps(a: JmBox, b: JmBox): boolean {
+  return a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
 }

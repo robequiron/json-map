@@ -133,3 +133,23 @@ export interface JmNavButton {
   /** Tooltip. */
   title: string;
 }
+
+/** Rectángulo en coordenadas del mapa (uso interno: qué nodos y líneas caen dentro de la vista). */
+export interface JmBox {
+  /** Borde izquierdo. */
+  left: number;
+  /** Borde superior. */
+  top: number;
+  /** Borde derecho. */
+  right: number;
+  /** Borde inferior. */
+  bottom: number;
+}
+
+/** Nodos y líneas que se pintan: solo los que caen dentro de la vista (más un margen). */
+export interface JmVisibleLayout {
+  /** Nodos dentro de la vista. */
+  nodes: JmLayoutNode[];
+  /** Líneas dentro de la vista. */
+  edges: JmLayoutEdge[];
+}

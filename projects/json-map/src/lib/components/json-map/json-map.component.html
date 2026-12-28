@@ -39,17 +39,17 @@
   <button type="button" class="jm-search__btn" title="Cerrar el buscador (Esc)" aria-label="Cerrar el buscador" (click)="closeSearch()">✕</button>
 </div>
 
-<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" [class.jm-canvas--sorting]="sortingId !== null" (wheel)="onWheel($event)" (mousedown)="onPanStart($event)">
+<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" [class.jm-canvas--sorting]="sortingId !== null" (mousedown)="onPanStart($event)">
   <g *ngIf="layout" [attr.transform]="transform">
     <!-- Líneas, debajo de los nodos -->
-    <g *ngFor="let edge of layout.edges; trackBy: trackEdge" class="jm-edge" [ngClass]="'jm-edge--' + edge.status">
+    <g *ngFor="let edge of visible.edges; trackBy: trackEdge" class="jm-edge" [ngClass]="'jm-edge--' + edge.status">
       <path class="jm-edge__line" [attr.d]="edge.path"></path>
       <text class="jm-edge__label" [attr.x]="edge.labelX" [attr.y]="edge.labelY" text-anchor="end">{{ edge.label }}</text>
     </g>
 
     <!-- Nodos -->
     <g
-      *ngFor="let item of layout.nodes; trackBy: trackNode"
+      *ngFor="let item of visible.nodes; trackBy: trackNode"
       class="jm-node"
       [ngClass]="'jm-node--' + item.node.status"
       [class.jm-node--root]="item.isRoot"

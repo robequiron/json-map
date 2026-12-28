@@ -313,6 +313,10 @@ jm-json-map {
 | `padding` | `40` | Margen alrededor del mapa (deja sitio a las acciones de los nodos de arriba) |
 | `initialExpandDepth` | todo | Niveles desplegados al cargar |
 
+### Mapas grandes (rendimiento)
+
+Con cientos de ficheros (un CSV del servidor tiene unos 700) el mapa solo **pinta lo que cae dentro de la vista**, con un margen de media pantalla alrededor: al moverse o hacer zoom, entran los nodos y líneas que se acercan y salen los que se alejan. El arrastre de la vista y la rueda se escuchan **fuera de Angular** (`NgZone.runOutsideAngular`) y solo repintan el mapa, como mucho una vez por frame (`requestAnimationFrame`), sin revisar el resto de la aplicación. No cambia nada en el uso del componente.
+
 ### Zoom (`zoom`)
 
 | Propiedad | Por defecto | Qué cambia |
