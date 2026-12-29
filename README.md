@@ -79,6 +79,8 @@ Cómo está montado (`electron/main.js`):
 - Los enlaces `http(s)` externos se abren en el navegador del sistema.
 - **Reglas guardadas.** En la app de escritorio, las reglas que editas en **Herramientas → Reglas** (Editar y Ctrl/⌘ + Enter) se guardan al aplicarlas y se usan al volver a abrir la app. El `rules.json` original va dentro de la app y no se toca: las editadas se guardan aparte, en la carpeta de datos de la app (en Mac, `~/Library/Application Support/JSON Map/rules.json`). **Restaurar original** (solo en el visor de reglas) borra las guardadas y vuelve a las de `assets/rules.json`. Si las guardadas no son válidas, se avisa en la consola y se usan las originales. En el navegador los cambios siguen durando solo mientras la página está abierta.
 - `electron/preload.js` es el puente entre la página y Electron: solo expone `window.jsonMapDesktop` con `loadRules`, `saveRules` y `resetRules`.
+- **Icono.** Está en `electron/icons/`: `icon.icns` para Mac, `icon.ico` para Windows y `icon.png` para el Dock con `electron:start`. Se han sacado de los tres `.svg` de esa carpeta; `icon-small.svg` es la versión con menos trazos para 16, 24 y 32 px. El de la web es `projects/demo/src/assets/favicon.ico`.
+- **Nombre.** En Mac, `electron:start` abre una copia de Electron con el nombre y el icono de la aplicación, para que el Dock no ponga «Electron». La hace `scripts/electron-start.js` la primera vez y la guarda en `node_modules/.cache/electron-app`.
 
 ### Generar el `.dmg`
 
@@ -100,7 +102,7 @@ npm run electron:dist:win
 # → release/JSON Map-Portable-1.0.0.exe  portable: un solo .exe que se ejecuta sin instalar
 ```
 
-- Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. `signAndEditExecutable: false` evita que haga falta Wine en el Mac; a cambio, el `.exe` no lleva firma ni los datos de versión de Windows editados.
+- Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. No hace falta Wine: el `.exe` lleva el icono y los datos de versión, pero no va firmado (`signExecutable: false`).
 - Es para Windows de 64 bits (`--x64`), que es lo habitual. Para equipos ARM, `npx electron-builder --win --arm64` después de `ng build demo`.
 - Como no va firmado, Windows SmartScreen avisa la primera vez ("Windows protegió su PC"): **Más información** → **Ejecutar de todas formas**. Para distribuirlo sin aviso hace falta un certificado de firma de código.
 - Las reglas editadas se guardan en `%APPDATA%\JSON Map\rules.json`.

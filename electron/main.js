@@ -10,6 +10,17 @@ const { pathToFileURL } = require('url');
 
 const DIST = path.join(__dirname, '..', 'dist', 'demo');
 
+/** Icono de la aplicación. En Mac, la instalada usa el suyo (`icon.icns`). */
+const ICON_FILE = path.join(__dirname, 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
+// Sin instalar, el nombre saldría de `name` del package.json (json-map-workspace) en el menú de la app. Los datos
+// siguen en la misma carpeta de siempre: sin fijarla, cambiaría con el nombre.
+if (!app.isPackaged) {
+  const userDataFolder = app.getPath('userData');
+  app.setName('JSON Map');
+  app.setPath('userData', userDataFolder);
+}
+
 // Tiene que registrarse antes de que la app esté lista. `standard` y `secure` hacen que app:// se
 // comporte como https:// para el navegador (rutas relativas, fetch, almacenamiento…).
 protocol.registerSchemesAsPrivileged([
@@ -152,6 +163,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'JSON Map',
+    icon: ICON_FILE,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -193,6 +205,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Con `electron:start` no está instalada: sin esto, en el Dock saldría el icono de Electron.
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    app.dock.setIcon(ICON_FILE);
+  }
   serveDist();
   registerRulesIpc();
   registerCsvIpc();

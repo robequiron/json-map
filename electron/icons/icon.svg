@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#115e59"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#fondo)"/>
+  <g transform="translate(512 512) scale(1.0000)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-60 0 C40 0 20 -215 160 -215 M-60 0 H160 M-60 0 C40 0 20 215 160 215" stroke="#99f6e4" stroke-width="24"/>
+    <path d="M-307 -170 H-119 L-45 -96 V152 a18 18 0 0 1 -18 18 H-307 a18 18 0 0 1 -18 -18 V-152 a18 18 0 0 1 18 -18 z" fill="#fff"/><path d="M-119 -170 V-96 H-45 z" fill="#99f6e4"/>
+    <path d="M-52 -78 h-10 a24 24 0 0 0 -24 24 v30 q0 22 -20 24 q20 2 20 24 v30 a24 24 0 0 0 24 24 h10 M52 -78 h10 a24 24 0 0 1 24 24 v30 q0 22 20 24 q-20 2 -20 24 v30 a24 24 0 0 1 -24 24 h-10" transform="translate(-185 10)" stroke="#0f766e" stroke-width="26"/>
+    <path d="M168 -300 H248 L290 -258 V-148 a18 18 0 0 1 -18 18 H168 a18 18 0 0 1 -18 -18 V-282 a18 18 0 0 1 18 -18 z" fill="#fff"/><path d="M248 -300 V-258 H290 z" fill="#5eead4"/>
+    <path d="M168 -85 H248 L290 -43 V67 a18 18 0 0 1 -18 18 H168 a18 18 0 0 1 -18 -18 V-67 a18 18 0 0 1 18 -18 z" fill="#fff"/><path d="M248 -85 V-43 H290 z" fill="#5eead4"/>
+    <path d="M168 130 H248 L290 172 V282 a18 18 0 0 1 -18 18 H168 a18 18 0 0 1 -18 -18 V148 a18 18 0 0 1 18 -18 z" fill="#fcd34d"/><path d="M248 130 V172 H290 z" fill="#f59e0b"/>
+  </g>
+</svg>

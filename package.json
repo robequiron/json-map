@@ -15,7 +15,7 @@
     "publish:json-map:check": "npm run build && npm publish ./dist/json-map --dry-run",
     "publish:json-map": "npm run build && npm publish ./dist/json-map --access public",
     "demo:documents": "node projects/demo/scripts/build-documents.mjs",
-    "electron:start": "npm run demo:documents && ng build demo && electron .",
+    "electron:start": "npm run demo:documents && ng build demo && node scripts/electron-start.js . \"JSON Map\" com.robequiron.jsonmap.dev",
     "electron:dist": "npm run demo:documents && ng build demo && electron-builder --mac dmg",
     "electron:dist:win": "npm run demo:documents && ng build demo && electron-builder --win --x64"
   },
@@ -58,15 +58,17 @@
       "!**/node_modules/**"
     ],
     "mac": {
+      "icon": "electron/icons/icon.icns",
       "target": "dmg",
       "category": "public.app-category.developer-tools"
     },
     "win": {
+      "icon": "electron/icons/icon.ico",
       "target": [
         "nsis",
         "portable"
       ],
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": false,
