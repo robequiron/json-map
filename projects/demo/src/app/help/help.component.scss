@@ -2,13 +2,13 @@
   display: flex;
   height: 100%;
   min-height: 0;
-  color: #1e293b;
+  color: var(--app-text);
 }
 
 .help__index {
   flex: 0 0 210px;
   padding: 18px 10px;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--app-divider);
   overflow-y: auto;
 
   button {
@@ -21,16 +21,16 @@
     font: inherit;
     font-size: 13px;
     text-align: left;
-    color: #475569;
+    color: var(--app-text-soft);
     cursor: pointer;
 
     &:hover {
-      background: #f1f5f9;
+      background: var(--app-hover);
     }
 
     &.active {
-      background: #eff6ff;
-      color: #1d4ed8;
+      background: var(--app-highlight);
+      color: var(--app-link-strong);
       font-weight: 600;
     }
   }
@@ -47,7 +47,7 @@
     margin: 26px 0 8px;
     font-size: 17px;
     padding-bottom: 4px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--app-divider);
     scroll-margin-top: 12px;
 
     &:first-child {
@@ -66,7 +66,7 @@
   code {
     padding: 1px 5px;
     border-radius: 4px;
-    background: #f1f5f9;
+    background: var(--app-hover);
     font-size: 12.5px;
   }
 
@@ -74,18 +74,18 @@
     margin: 8px 0;
     padding: 10px 12px;
     border-radius: 6px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--app-subtle);
+    border: 1px solid var(--app-divider);
     font-size: 12.5px;
     overflow-x: auto;
   }
 
   kbd {
     padding: 1px 6px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--app-border);
     border-bottom-width: 2px;
     border-radius: 4px;
-    background: #fff;
+    background: var(--app-surface);
     font-size: 12px;
   }
 
@@ -96,7 +96,7 @@
     td,
     th {
       padding: 5px 12px 5px 0;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--app-hover);
       text-align: left;
       vertical-align: top;
     }
@@ -105,7 +105,7 @@
   .note {
     padding: 8px 12px;
     border-left: 3px solid #3b82f6;
-    background: #eff6ff;
+    background: var(--app-highlight);
     border-radius: 0 6px 6px 0;
   }
 }

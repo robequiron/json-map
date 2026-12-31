@@ -1,3 +1,76 @@
+// Colores de la aplicación. Ver → tema Oscuro pone la clase `app-dark` en <html> (AppComponent.setTheme).
+:root {
+  --app-text: #1e293b;
+  --app-text-soft: #475569;
+  --app-muted: #64748b;
+  --app-surface: #fff;
+  --app-subtle: #f8fafc;
+  --app-hover: #f1f5f9;
+  --app-divider: #e2e8f0;
+  --app-border: #cbd5e1;
+  --app-link: #2563eb;
+  --app-link-strong: #1d4ed8;
+  --app-highlight: #eff6ff;
+  --app-chosen: #dbeafe;
+  --app-danger: #b91c1c;
+  --app-danger-text: #991b1b;
+  --app-danger-background: #fee2e2;
+  --app-warning: #b45309;
+  --app-banner-text: #78350f;
+  --app-banner-background: #fffbeb;
+  --app-success: #15803d;
+}
+
+html.app-dark {
+  // Barras de scroll y controles del navegador.
+  color-scheme: dark;
+
+  --app-text: #e2e8f0;
+  --app-text-soft: #cbd5e1;
+  --app-muted: #94a3b8;
+  --app-surface: #1e293b;
+  --app-subtle: #0f172a;
+  --app-hover: #334155;
+  --app-divider: #334155;
+  --app-border: #475569;
+  --app-link: #60a5fa;
+  --app-link-strong: #93c5fd;
+  --app-highlight: #172554;
+  --app-chosen: #1e3a8a;
+  --app-danger: #f87171;
+  --app-danger-text: #fecaca;
+  --app-danger-background: #450a0a;
+  --app-warning: #fbbf24;
+  --app-banner-text: #fde68a;
+  --app-banner-background: #451a03;
+  --app-success: #4ade80;
+
+  // Visor de JSON (@robequiron/json-viewer).
+  --jv-color-key: #c4b5fd;
+  --jv-color-string: #86efac;
+  --jv-color-number: #93c5fd;
+  --jv-color-boolean: #fdba74;
+  --jv-color-muted: #94a3b8;
+  --jv-color-primary: #60a5fa;
+  --jv-color-selected: rgb(96 165 250 / 0.2);
+  --jv-color-hover: rgb(255 255 255 / 0.06);
+  --jv-color-error: #f87171;
+  --jv-color-warning: #fbbf24;
+  --jv-color-border: #475569;
+  --jv-color-badge: #334155;
+  --jv-color-gutter: #1e293b;
+  --jv-color-region: rgb(148 163 184 / 0.12);
+  --jv-color-region-border: rgb(148 163 184 / 0.45);
+
+  // Colores generales del tema de PrimeNG, que es claro.
+  --text-color: #e2e8f0;
+  --text-color-secondary: #94a3b8;
+  --surface-card: #1e293b;
+  --surface-ground: #0f172a;
+  --surface-border: #475569;
+  --surface-hover: #334155;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,15 +84,15 @@ body {
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
-  color: #1e293b;
-  background: #e2e8f0;
+  color: var(--app-text);
+  background: var(--app-divider);
 }
 
 label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #475569;
+  color: var(--app-text-soft);
 }
 
 input,
@@ -28,10 +101,10 @@ button,
 .file {
   font: inherit;
   padding: 5px 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--app-border);
   border-radius: 6px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--app-surface);
+  color: var(--app-text);
 }
 
 button,
@@ -39,7 +112,7 @@ button,
   cursor: pointer;
 
   &:hover {
-    background: #f1f5f9;
+    background: var(--app-hover);
   }
 }
 
@@ -66,11 +139,11 @@ code {
     background: none;
 
     &--open {
-      background: #e2e8f0;
+      background: var(--app-divider);
     }
 
     &--alert {
-      color: #b91c1c;
+      color: var(--app-danger);
     }
   }
 
@@ -83,8 +156,8 @@ code {
     flex-direction: column;
     min-width: 240px;
     padding: 4px;
-    background: #fff;
-    border: 1px solid #cbd5e1;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 6px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 
@@ -98,12 +171,12 @@ code {
       width: 100%;
       margin: 4px 0;
       border: 0;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--app-divider);
     }
   }
 
   &__item--alert {
-    color: #b91c1c;
+    color: var(--app-danger);
   }
 
   &__check {
@@ -123,11 +196,11 @@ code {
 .p-confirm-dialog {
   font-family: inherit;
   font-size: 14px;
-  color: #1e293b;
+  color: var(--app-text);
 
   .p-dialog-header {
     padding: 14px 18px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--app-divider);
 
     .p-dialog-title {
       font-size: 15px;
@@ -142,7 +215,7 @@ code {
 
   .p-confirm-dialog-icon {
     font-size: 22px;
-    color: #64748b;
+    color: var(--app-muted);
   }
 
   .p-confirm-dialog-message {
@@ -161,7 +234,7 @@ code {
     justify-content: flex-end;
     gap: 8px;
     padding: 12px 18px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--app-divider);
 
     .p-button {
       margin: 0;
@@ -169,14 +242,14 @@ code {
       font-family: inherit;
       font-size: 14px;
       font-weight: 400;
-      color: #1e293b;
-      background: #fff;
-      border: 1px solid #cbd5e1;
+      color: var(--app-text);
+      background: var(--app-surface);
+      border: 1px solid var(--app-border);
       border-radius: 6px;
       box-shadow: none;
 
       &:hover {
-        background: #f1f5f9;
+        background: var(--app-hover);
       }
 
       &:focus-visible {
@@ -206,5 +279,46 @@ code {
         filter: brightness(0.92);
       }
     }
+  }
+}
+
+// PrimeNG lleva sus colores claros en cada componente: en oscuro se cambian los que usa la demo.
+html.app-dark {
+  .p-dropdown,
+  .p-dropdown-panel,
+  .p-dropdown-panel .p-dropdown-header,
+  .p-dropdown-panel .p-inputtext,
+  .p-dialog,
+  .p-dialog .p-dialog-header,
+  .p-dialog .p-dialog-content,
+  .p-dialog .p-dialog-footer {
+    color: var(--app-text);
+    background: var(--app-surface);
+    border-color: var(--app-border);
+  }
+
+  .p-dropdown .p-dropdown-label,
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-item {
+    color: var(--app-text);
+  }
+
+  .p-dropdown .p-dropdown-label.p-placeholder,
+  .p-dropdown .p-dropdown-trigger,
+  .p-dropdown .p-dropdown-clear-icon,
+  .p-dropdown-panel .p-dropdown-filter-icon,
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-empty-message,
+  .p-dialog .p-dialog-header-icon {
+    color: var(--app-muted);
+  }
+
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-item:not(.p-highlight):not(.p-disabled):hover,
+  .p-dialog .p-dialog-header-icon:hover {
+    color: var(--app-text);
+    background: var(--app-hover);
+  }
+
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-item.p-highlight {
+    color: var(--app-link-strong);
+    background: var(--app-chosen);
   }
 }

@@ -5,6 +5,7 @@ export const DEMO_THEMES: DemoTheme[] = [
   { name: 'Por defecto', config: {} },
   {
     name: 'Oscuro',
+    dark: true,
     config: {
       theme: {
         background: '#0f172a',
@@ -21,6 +22,11 @@ export const DEMO_THEMES: DemoTheme[] = [
         lineColor: '#475569',
         labelColor: '#94a3b8',
         toggleBackground: '#0f172a',
+        actionBackground: '#1e293b',
+        actionBorder: '#475569',
+        actionIcon: '#e2e8f0',
+        matchBackground: '#422006',
+        matchBorder: '#f59e0b',
         internalBackground: '#0c4a6e',
         internalBorder: '#38bdf8',
         internalText: '#e0f2fe',

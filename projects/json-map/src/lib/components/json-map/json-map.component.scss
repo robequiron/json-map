@@ -319,36 +319,46 @@
   font-style: italic;
 }
 
-// Botón flotante "Centrar nodo principal", abajo a la izquierda.
-.jm-center {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--jm-width-button);
-  height: var(--jm-height-button);
-  padding: 0;
-  color: var(--jm-node-text);
-  cursor: pointer;
+// Atenúa el borde y el icono de un botón, pero no su fondo: así no se ve lo que pasa por debajo. El borde va en un
+// ::after para poder atenuarlo aparte. Con `--dim-opacity: 1` se ve del todo.
+@mixin dimmed-button($border-width) {
   background: var(--jm-node-background);
-  border: var(--jm-border-width) solid var(--jm-node-border);
-  border-radius: var(--jm-node-radius);
+  border: 0;
 
-  &:hover {
-    color: var(--jm-action-hover-icon);
-    background: var(--jm-action-hover-background);
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border: $border-width solid var(--jm-node-border);
+    border-radius: inherit;
+    opacity: var(--dim-opacity, 0.6);
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+  }
+
+  .pi {
+    opacity: var(--dim-opacity, 0.6);
+    transition: opacity 0.2s ease;
   }
 }
 
-// Lupa que abre el buscador (arriba a la derecha, donde se abre la caja).
+// Botones flotantes, iguales los dos: "Centrar nodo principal", abajo a la izquierda, y la lupa que abre el
+// buscador, arriba a la derecha, donde se abre la caja.
+.jm-center {
+  bottom: 10px;
+  left: 10px;
+  // Por encima de la franja de la barra de desplazamiento.
+  z-index: 2;
+}
+
 .jm-search-toggle {
-  position: absolute;
   top: 10px;
   right: 10px;
   z-index: 1;
+}
+
+.jm-center,
+.jm-search-toggle {
+  position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,13 +367,25 @@
   padding: 0;
   color: var(--jm-node-text);
   cursor: pointer;
-  background: var(--jm-node-background);
-  border: var(--jm-border-width) solid var(--jm-node-border);
   border-radius: var(--jm-node-radius);
+  transition: color 0.2s ease, background-color 0.2s ease;
+  // En reposo, del mismo gris que la lupa del zoom.
+  @include dimmed-button(1px);
 
-  &:hover {
+  &:hover,
+  &:focus-visible {
     color: var(--jm-action-hover-icon);
     background: var(--jm-action-hover-background);
+    --dim-opacity: 1;
+
+    &::after {
+      border-color: var(--jm-action-hover-background);
+    }
+  }
+
+  // Pantallas táctiles: sin ratón no hay hover, así que se ve siempre.
+  @media (hover: none) {
+    --dim-opacity: 1;
   }
 }
 
@@ -372,16 +394,60 @@
   color: var(--jm-label-color);
 }
 
+// Círculo de las barras de zoom y de desplazamiento: el mismo en las dos.
+@mixin bar-knob {
+  // Los eventos los recibe el carril (que captura el puntero); el círculo solo se dibuja.
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--jm-node-text);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+  @include dimmed-button(var(--jm-border-width));
+
+  .pi {
+    font-size: 9px;
+  }
+}
+
+@mixin bar-knob-active {
+  color: var(--jm-action-hover-icon);
+  background: var(--jm-action-hover-background);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+  transform: translate(-50%, -50%) scale(1.15);
+
+  &::after {
+    border-color: var(--jm-action-hover-background);
+  }
+}
+
 // Zoom arriba a la izquierda: carril horizontal, como el del desplazamiento vertical, con una lupa que se arrastra
 // y el porcentaje debajo.
 .jm-zoom {
   position: absolute;
   top: 8px;
   left: 40px;
-  z-index: 1;
+  // Por encima de la franja de la barra de desplazamiento, que llega hasta aquí.
+  z-index: 2;
   width: 230px;
   max-width: calc(100% - 120px);
   height: 26px;
+
+  // Franja opaca del color del mapa: tapa los nodos que pasan por debajo de la barra, ajustada a la línea para que
+  // se note lo menos posible. Llega a los bordes de arriba y de la izquierda, para que no asomen por el otro lado.
+  &::before {
+    position: absolute;
+    inset: -8px -6px 0 -40px;
+    content: '';
+    background: var(--jm-background);
+    border-radius: 0 0 12px;
+    // Borde difuminado, para que los nodos no se corten de golpe.
+    box-shadow: 0 0 6px 3px var(--jm-background);
+  }
 
   &__track {
     position: absolute;
@@ -417,31 +483,14 @@
   &__track:focus-visible ~ &__value,
   &__value:focus-visible,
   &--active &__value {
+    --dim-opacity: 1;
     opacity: 1;
   }
 
   &__knob {
     position: absolute;
     top: 50%;
-    // Los eventos los recibe el carril (que captura el puntero); el círculo solo se dibuja.
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    color: var(--jm-node-text);
-    background: var(--jm-node-background);
-    border: var(--jm-border-width) solid var(--jm-node-border);
-    border-radius: 50%;
-    opacity: 0.6;
-    transform: translate(-50%, -50%);
-    transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease,
-      background-color 0.2s ease, border-color 0.2s ease;
-
-    .pi {
-      font-size: 9px;
-    }
+    @include bar-knob;
   }
 
   &--active &__track {
@@ -451,11 +500,7 @@
   &__track:hover &__knob,
   &__track:focus-visible &__knob,
   &--active &__knob {
-    color: var(--jm-action-hover-icon);
-    background: var(--jm-action-hover-background);
-    border-color: var(--jm-action-hover-background);
-    box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
-    transform: translate(-50%, -50%) scale(1.15);
+    @include bar-knob-active;
   }
 
   &__value {
@@ -468,15 +513,20 @@
     white-space: nowrap;
     color: var(--jm-label-color);
     cursor: pointer;
-    background: none;
+    // Fondo propio, pequeño, para que se lea sobre los nodos. Se atenúa el texto, no el fondo.
+    background: var(--jm-background);
     border: 0;
-    opacity: 0.6;
+    border-radius: 6px;
     transform: translateX(-50%);
-    transition: opacity 0.2s ease;
+
+    span {
+      opacity: var(--dim-opacity, 0.6);
+      transition: opacity 0.2s ease;
+    }
 
     &:hover {
       color: var(--jm-node-text);
-      background: none;
+      background: var(--jm-background);
       text-decoration: underline;
     }
   }
@@ -486,6 +536,7 @@
     &__line,
     &__knob,
     &__value {
+      --dim-opacity: 1;
       opacity: 1;
     }
   }
@@ -562,7 +613,7 @@
 
 // Desplazamiento vertical: carril fino en el borde izquierdo, entre el zoom y la casita, con un círculo
 // que se arrastra. La línea y las marcas usan el color de las líneas del mapa, al 30 % de opacidad salvo con
-// el ratón encima. El círculo es como los demás botones (casita, zoom): fondo y borde de los items.
+// el ratón encima. El círculo es igual que el de la barra de zoom.
 .jm-vscroll {
   position: absolute;
   top: 60px;
@@ -571,6 +622,16 @@
   z-index: 1;
   width: 24px;
   margin-left: -12px;
+
+  // Franja opaca del color del mapa, como la del zoom: tapa los nodos hasta los bordes izquierdo y de abajo.
+  &::before {
+    position: absolute;
+    inset: -26px 0 -60px -6px;
+    content: '';
+    background: var(--jm-background);
+    // Borde difuminado, para que los nodos no se corten de golpe.
+    box-shadow: 0 0 6px 3px var(--jm-background);
+  }
 
   &__track {
     position: absolute;
@@ -585,50 +646,37 @@
   &__tick {
     position: absolute;
     left: 50%;
-    background: var(--jm-line-color);
+    // Con borde y no con fondo: medio píxel se ve más fino en pantallas Retina y no desaparece en las demás.
+    border: 0 solid var(--jm-line-color);
     opacity: 0.3;
-    transition: opacity 0.15s;
+    transition: opacity 0.2s ease;
   }
 
   &__line {
     top: 0;
     bottom: 0;
-    width: 1px;
-    transform: translateX(-50%);
+    border-left-width: 0.5px;
   }
 
   &__tick {
     width: 7px;
-    height: 1px;
+    border-top-width: 0.5px;
   }
 
   &:hover &__line,
   &:hover &__tick,
   &--active &__line,
-  &--active &__tick {
+  &--active &__tick,
+  &:hover &__knob,
+  &--active &__knob {
+    --dim-opacity: 1;
     opacity: 1;
   }
 
   &__knob {
     position: absolute;
     left: 50%;
-    // Los eventos los recibe el carril (que captura el puntero); el círculo solo se dibuja.
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    color: var(--jm-node-text);
-    cursor: grab;
-    background: var(--jm-node-background);
-    border: var(--jm-border-width) solid var(--jm-node-border);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-
-    .pi {
-      font-size: 10px;
-    }
+    @include bar-knob;
   }
 
   &--active &__track {
@@ -637,7 +685,22 @@
 
   &__track:hover &__knob,
   &--active &__knob {
-    color: var(--jm-action-hover-icon);
-    background: var(--jm-action-hover-background);
+    @include bar-knob-active;
+  }
+
+  // Pantallas táctiles: sin ratón no hay hover, así que se ve siempre.
+  @media (hover: none) {
+    &__line,
+    &__tick,
+    &__knob {
+      --dim-opacity: 1;
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__knob {
+      transition: none;
+    }
   }
 }

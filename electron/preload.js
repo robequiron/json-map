@@ -22,4 +22,6 @@ contextBridge.exposeInMainWorld('jsonMapDesktop', {
   saveJsonAs: (suggestedName, text) => ipcRenderer.invoke('json:saveAs', suggestedName, text),
   /** Avisa de si hay cambios sin guardar, para preguntar al cerrar la ventana. */
   setCsvDirty: (isDirty) => ipcRenderer.send('csv:setDirty', isDirty),
+  /** Pone en oscuro la barra de título, los menús y los diálogos del sistema, o los deja como el sistema. */
+  setDarkMode: (isDark) => ipcRenderer.send('theme:setDark', isDark),
 });

@@ -1057,8 +1057,11 @@ export class AppComponent implements OnInit {
     item.click?.();
   }
 
+  /** Cambia el tema del mapa y, con uno oscuro, el de toda la aplicación (y la ventana, en la de escritorio). */
   setTheme(theme: DemoTheme): void {
     this.theme = theme;
+    document.documentElement.classList.toggle('app-dark', !!theme.dark);
+    this.desktop?.setDarkMode(!!theme.dark);
     this.updateConfig();
   }
 

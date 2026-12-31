@@ -50,7 +50,7 @@ En la demo:
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Ayuda → Acerca de json-map:** un cuadro de diálogo pequeño, igual que el del generador de JSON Schema, con el icono de la aplicación (`electron/icons/icon.svg`), el nombre, la descripción, la versión y el autor. El nombre, la versión y el autor salen del `package.json` de la raíz (`build.productName`, `version` y `author`): al subir ahí la versión, cambia también aquí. Se cierra con **Cerrar**, con Esc o pulsando fuera.
   - **Editar:** Deshacer (Ctrl/⌘ + Z).
-  - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
+  - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`). El tema **Oscuro** cambia toda la aplicación, no solo el mapa: barra, menús, panel derecho, visor de JSON, ayuda y diálogos; en la app de escritorio, también la barra de título. Los colores de la demo son las variables `--app-*` de `projects/demo/src/styles.scss`, con su versión oscura en `html.app-dark`.
   - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Abrir CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
   - **Herramientas → Renombrar propiedades…:** con una carpeta, un CSV o un JSON abierto, cambia el nombre de las propiedades según las reglas con `renameTo` de `rules.json`, en todos los ficheros. Antes pide confirmación con un resumen (cuántas, cuáles y en qué ficheros); queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Ver "Renombrar propiedades (`renameKeys`)".
@@ -172,7 +172,7 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
 | Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, o al cambiar `layout.initialExpandDepth` en `config` (p. ej. Ver → Desplegar N niveles), centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
 | Input | `zoomControls` | `boolean` | Barra de zoom arriba a la izquierda: un carril con una lupa que se arrastra (izquierda aleja, derecha acerca) y el porcentaje debajo ([explicación](#zoom-zoom)). Se oculta con `zoom.enabled: false`. Por defecto `true` |
-| Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima; el círculo es como los demás botones del mapa (casita, lupa del zoom). Se agarra pulsando el círculo o cualquier punto del carril y se sube o baja manteniendo pulsado; el arrastre sigue aunque el cursor se salga de la barra (pointer events con captura), con ratón, trackpad o pantalla táctil. Cursor de mano abierta encima y cerrada al arrastrar. Solo sale si el mapa es más alto que la vista. Por defecto `true` |
+| Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima, sobre una franja opaca del color del fondo (`--jm-background`) que tapa, hasta el borde izquierdo, los nodos que pasan por debajo, igual que en la barra de zoom; el círculo es igual que el de la barra de zoom: mismo tamaño, atenuado en reposo y del color de los botones con el ratón encima. Se agarra pulsando el círculo o cualquier punto del carril y se sube o baja manteniendo pulsado; el arrastre sigue aunque el cursor se salga de la barra (pointer events con captura), con ratón, trackpad o pantalla táctil. Cursor de mano abierta encima y cerrada al arrastrar. Solo sale si el mapa es más alto que la vista. Por defecto `true` |
 | Input | `sortable` | `boolean` | Permite arrastrar un nodo para cambiarlo de orden entre los de su nivel ([explicación](#ordenar-arrastrando-sortable)). Por defecto `false` |
 | Input | `nodeIcons` | `JmNodeIcon[]` | Iconos con color delante del nombre de los nodos ([explicación](#iconos-en-los-nodos-nodeicons)). Por defecto, ninguno |
 | Input | `multiSelect` | `boolean` | Permite seleccionar varios nodos ([explicación](#selección-múltiple-multiselect)). Por defecto `false` |
@@ -209,7 +209,7 @@ Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()`
 
 ### Centrar el nodo principal
 
-Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior izquierda (icono de casa) la centra en pantalla, sin cambiar el zoom. Además, por defecto el mapa se centra solo al cargar un árbol nuevo (`[centerOnLoad]="false"` para no hacerlo). Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
+Con mapas muy altos, la raíz queda lejos y hay que bajar mucho para llegar a ella. El botón flotante de la esquina inferior izquierda (icono de casa) la centra en pantalla, sin cambiar el zoom. En reposo se ve atenuado, del mismo gris que la lupa de la barra de zoom, y destaca con el ratón encima. Además, por defecto el mapa se centra solo al cargar un árbol nuevo (`[centerOnLoad]="false"` para no hacerlo). Se oculta con `[centerButton]="false"`, y desde código se llama a `centerRoot()`:
 
 ```ts
 @ViewChild(JsonMapComponent) map?: JsonMapComponent;
@@ -307,7 +307,7 @@ En la demo las acciones comunes son **Icono**, **Copiar nombres** (uno por líne
 
 ### Buscador
 
-Arriba a la derecha del mapa solo se ve una **lupa**, para no tapar la raíz, que se dibuja a la izquierda. Al pulsarla se abre la caja de búsqueda con el cursor dentro; la ✕ o Esc borran la búsqueda y la vuelven a dejar en la lupa. Con una búsqueda activa, la caja se queda abierta.
+Arriba a la derecha del mapa solo se ve una **lupa**, para no tapar la raíz, que se dibuja a la izquierda. Es igual que el botón de la casa: atenuada en reposo, destaca con el ratón encima. Al pulsarla se abre la caja de búsqueda con el cursor dentro; la ✕ o Esc borran la búsqueda y la vuelven a dejar en la lupa. Con una búsqueda activa, la caja se queda abierta.
 
 En la esquina superior izquierda hay una caja de búsqueda que busca, sin distinguir mayúsculas:
 
@@ -346,9 +346,9 @@ Cada propiedad se convierte en una variable CSS del componente: `nodeBackground`
 | `lineColor` / `lineWidth` | `#94a3b8` / `1.5` | Líneas |
 | `labelColor` / `labelFontSize` | `#64748b` / `11` | Etiqueta de las líneas |
 | `toggleBackground` | `#ffffff` | Botón de plegar |
-| `actionBackground` / `actionBorder` / `actionIcon` | `#ffffff` / `#94a3b8` / `#475569` | Botones de acción |
+| `actionBackground` / `actionBorder` / `actionIcon` | `#ffffff` / `#94a3b8` / `#475569` | Botones de acción. En un tema oscuro, cambia los tres: no salen de los colores del nodo |
 | `actionHoverBackground` / `actionHoverIcon` | `#3b82f6` / `#ffffff` | Botón de acción bajo el ratón. Si cambias `rootBackground` y no `actionHoverBackground`, este toma el mismo color que la raíz |
-| `matchBackground` / `matchBorder` | `#fef3c7` / `#f59e0b` | Items que coinciden con la búsqueda |
+| `matchBackground` / `matchBorder` | `#fef3c7` / `#f59e0b` | Items que coinciden con la búsqueda. En un tema oscuro, cambia el fondo para que el texto se lea |
 | `internalBackground` / `internalBorder` / `internalText` | `#f0f9ff` / `#38bdf8` / `#0c4a6e` | Items con referencia interna (contenido dentro del mismo fichero). En un tema oscuro, cambia los tres para que el texto se lea |
 
 Las variables también se pueden cambiar solo con CSS, sin tocar `config`:

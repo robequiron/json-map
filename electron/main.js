@@ -3,7 +3,7 @@
 // Carga la demo compilada en dist/demo (`npm run electron:start` o el .dmg) a través del protocolo propio
 // app://. Con file:// Chromium bloquea las peticiones a assets (rules.json, los JSON de ejemplo…) y la
 // demo no podría cargar nada.
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, shell } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -140,6 +140,10 @@ function registerCsvIpc() {
     await fs.writeFile(filePath, text, 'utf8');
     return { path: filePath, name: path.basename(filePath) };
   });
+  ipcMain.on('theme:setDark', (_event, isDark) => {
+    nativeTheme.themeSource = isDark ? 'dark' : 'system';
+  });
+
   ipcMain.on('csv:setDirty', (_event, isDirty) => {
     csvDirty = !!isDirty;
   });

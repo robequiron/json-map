@@ -38,7 +38,7 @@
   height: 280px;
   padding: 4px;
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--app-divider);
   border-radius: 6px;
 
   button {
@@ -49,14 +49,14 @@
   }
 
   .icons--chosen {
-    background: #dbeafe;
+    background: var(--app-chosen);
     border-color: var(--primary-color, #3b82f6);
   }
 
   p {
     grid-column: 1 / -1;
     margin: 8px;
-    color: #64748b;
+    color: var(--app-muted);
   }
 }
 
