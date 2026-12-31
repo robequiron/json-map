@@ -99,7 +99,8 @@
   stroke-dasharray: 4 3;
 }
 
-.jm-node--selected .jm-node__box {
+.jm-node--selected .jm-node__box,
+.jm-node--multi-selected .jm-node__box {
   stroke: var(--jm-selected-border);
   stroke-width: calc(var(--jm-border-width) * 2);
 }
@@ -123,6 +124,12 @@
 
 .jm-drop-line {
   fill: var(--jm-selected-border);
+}
+
+// Icono delante del texto: es un carácter de la fuente de iconos, sin la negrita ni la cursiva del nodo.
+.jm-node__icon {
+  font-style: normal;
+  font-weight: normal;
 }
 
 // Botón plegar/desplegar
@@ -365,54 +372,191 @@
   color: var(--jm-label-color);
 }
 
-// Zoom arriba a la izquierda: − 100 % +
+// Zoom arriba a la izquierda: carril horizontal, como el del desplazamiento vertical, con una lupa que se arrastra
+// y el porcentaje debajo.
 .jm-zoom {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 8px;
+  left: 40px;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  height: 32px;
-  overflow: hidden;
-  background: var(--jm-node-background);
-  border: var(--jm-border-width) solid var(--jm-node-border);
-  border-radius: var(--jm-node-radius);
+  width: 230px;
+  max-width: calc(100% - 120px);
+  height: 26px;
 
-  button {
-    height: 100%;
-    padding: 0;
+  &__track {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    // Sin gestos del navegador (scroll, zoom) mientras se arrastra en pantallas táctiles.
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+
+  // La línea y las marcas de los extremos.
+  &__line {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 8px;
+    border: 1px solid var(--jm-line-color);
+    border-bottom: 0;
+    opacity: 0.3;
+    transition: opacity 0.2s ease;
+  }
+
+  // En reposo queda en segundo plano; con el ratón encima, el foco o al arrastrar, se ve del todo.
+  &:hover &__line,
+  &__track:focus-visible &__line,
+  &--active &__line,
+  &:hover &__knob,
+  &__track:focus-visible &__knob,
+  &--active &__knob,
+  &:hover &__value,
+  &__track:focus-visible ~ &__value,
+  &__value:focus-visible,
+  &--active &__value {
+    opacity: 1;
+  }
+
+  &__knob {
+    position: absolute;
+    top: 50%;
+    // Los eventos los recibe el carril (que captura el puntero); el círculo solo se dibuja.
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
     color: var(--jm-node-text);
-    cursor: pointer;
-    background: none;
-    border: 0;
+    background: var(--jm-node-background);
+    border: var(--jm-border-width) solid var(--jm-node-border);
+    border-radius: 50%;
+    opacity: 0.6;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease,
+      background-color 0.2s ease, border-color 0.2s ease;
 
-    &:hover:not(:disabled) {
-      color: var(--jm-action-hover-icon);
-      background: var(--jm-action-hover-background);
-    }
-
-    &:disabled {
-      opacity: 0.4;
-      cursor: default;
+    .pi {
+      font-size: 9px;
     }
   }
 
-  &__btn {
-    width: 30px;
+  &--active &__track {
+    cursor: grabbing;
+  }
 
-    .pi {
-      font-size: 11px;
-    }
+  &__track:hover &__knob,
+  &__track:focus-visible &__knob,
+  &--active &__knob {
+    color: var(--jm-action-hover-icon);
+    background: var(--jm-action-hover-background);
+    border-color: var(--jm-action-hover-background);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+    transform: translate(-50%, -50%) scale(1.15);
   }
 
   &__value {
-    min-width: 52px;
+    position: absolute;
+    top: 100%;
+    padding: 1px 4px;
     font-family: var(--jm-font-family);
-    font-size: 12px;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-    border-right: var(--jm-border-width) solid var(--jm-node-border) !important;
-    border-left: var(--jm-border-width) solid var(--jm-node-border) !important;
+    white-space: nowrap;
+    color: var(--jm-label-color);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    opacity: 0.6;
+    transform: translateX(-50%);
+    transition: opacity 0.2s ease;
+
+    &:hover {
+      color: var(--jm-node-text);
+      background: none;
+      text-decoration: underline;
+    }
+  }
+
+  // Pantallas táctiles: sin ratón no hay hover, así que se ve siempre.
+  @media (hover: none) {
+    &__line,
+    &__knob,
+    &__value {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__knob {
+      transition: none;
+    }
+  }
+}
+
+// Selección múltiple: el recuadro, los nodos seleccionados y la barra con las acciones comunes.
+.jm-marquee {
+  fill: var(--jm-selected-border);
+  fill-opacity: 0.1;
+  stroke: var(--jm-selected-border);
+  pointer-events: none;
+}
+
+.jm-canvas--marquee {
+  cursor: crosshair;
+
+  .jm-overlay {
+    display: none;
+  }
+}
+
+.jm-selection {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: calc(100% - 100px);
+  padding: 4px 6px;
+  font-family: var(--jm-font-family);
+  font-size: 13px;
+  color: var(--jm-node-text);
+  background: var(--jm-node-background);
+  border: var(--jm-border-width) solid var(--jm-node-border);
+  border-radius: var(--jm-node-radius);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  transform: translateX(-50%);
+
+  &__count {
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+
+  button {
+    padding: 5px 8px;
+    font: inherit;
+    white-space: nowrap;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+
+    &:hover {
+      color: var(--jm-action-hover-icon);
+      background: var(--jm-action-hover-background);
+    }
+  }
+
+  .pi {
+    font-size: 12px;
   }
 }
 

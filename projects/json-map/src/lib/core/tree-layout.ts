@@ -1,12 +1,15 @@
 import { JmLayoutOptions } from '../models/map-config.model';
 import { JmLayout, JmLayoutEdge, JmLayoutNode } from '../models/map-layout.model';
 import { JmNode } from '../models/json-node.model';
+import { JmNodeIcon } from '../models/node-icon.model';
 
 /** Ancho medio aproximado de un carácter respecto al tamaño de letra. */
 const CHAR_WIDTH_RATIO = 0.58;
 /** Distancia de la etiqueta de la línea por encima o por debajo de ella. */
 const LABEL_OFFSET_ABOVE = 6;
 const LABEL_OFFSET_BELOW = 14;
+/** Separación entre el icono de un nodo y su texto, en px. */
+export const JM_NODE_ICON_GAP = 6;
 
 /**
  * Coloca el árbol de izquierda a derecha, como un mapa mental.
@@ -15,6 +18,8 @@ const LABEL_OFFSET_BELOW = 14;
  * - Las hojas se apilan de arriba abajo y cada padre queda centrado respecto a sus hijos.
  * - Los nodos plegados se tratan como hojas.
  *
+ * `iconOf` da el icono de cada nodo (ver `compileNodeIcons`), que ocupa sitio delante del texto.
+ *
  * No depende de Angular, así que se puede probar y reutilizar por separado.
  */
 export function computeLayout(
@@ -22,6 +27,7 @@ export function computeLayout(
   options: JmLayoutOptions,
   collapsed: ReadonlySet<string>,
   fontSize: number,
+  iconOf: (node: JmNode) => JmNodeIcon | null = () => null,
 ): JmLayout {
   const nodes: JmLayoutNode[] = [];
   const columnWidths: number[] = [];
@@ -29,7 +35,8 @@ export function computeLayout(
 
   // 1.ª pasada: tamaño de cada nodo y posición vertical.
   const place = (node: JmNode, depth: number): JmLayoutNode => {
-    const { label, width } = measure(node.file, options, fontSize);
+    const icon = iconOf(node);
+    const { label, width } = measure(node.file, options, fontSize, icon ? fontSize + JM_NODE_ICON_GAP : 0);
     columnWidths[depth] = Math.max(columnWidths[depth] ?? 0, width);
 
     const isCollapsed = collapsed.has(node.id);
@@ -41,6 +48,7 @@ export function computeLayout(
       width,
       height: options.nodeHeight,
       label,
+      icon,
       tooltip: node.error ? `${node.url}\n${node.error}` : node.url,
       isRoot: depth === 0,
       level: depth,
@@ -107,15 +115,22 @@ function buildEdges(nodes: JmLayoutNode[]): JmLayoutEdge[] {
     );
 }
 
-/** Calcula el ancho del nodo según su texto y corta el texto con "…" si no cabe. */
-function measure(text: string, options: JmLayoutOptions, fontSize: number): { label: string; width: number } {
+/** Calcula el ancho del nodo según su texto y su icono (`iconSpace`) y corta el texto con "…" si no cabe. */
+function measure(
+  text: string,
+  options: JmLayoutOptions,
+  fontSize: number,
+  iconSpace: number,
+): { label: string; width: number } {
   const charWidth = fontSize * CHAR_WIDTH_RATIO;
-  const natural = text.length * charWidth + options.nodePaddingX * 2;
-  if (natural <= options.nodeMaxWidth) {
+  // El icono añade su ancho al máximo, para que el nombre no se corte más que sin él.
+  const maxWidth = options.nodeMaxWidth + iconSpace;
+  const natural = text.length * charWidth + iconSpace + options.nodePaddingX * 2;
+  if (natural <= maxWidth) {
     return { label: text, width: Math.max(options.nodeMinWidth, Math.ceil(natural)) };
   }
   const maxChars = Math.max(1, Math.floor((options.nodeMaxWidth - options.nodePaddingX * 2) / charWidth) - 1);
-  return { label: text.slice(0, maxChars) + '…', width: options.nodeMaxWidth };
+  return { label: text.slice(0, maxChars) + '…', width: maxWidth };
 }
 
 function buildEdge(parent: JmLayoutNode, child: JmLayoutNode): JmLayoutEdge {

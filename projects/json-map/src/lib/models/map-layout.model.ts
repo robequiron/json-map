@@ -1,4 +1,5 @@
 import { JmNode } from './json-node.model';
+import { JmNodeIcon } from './node-icon.model';
 
 /** Nodo ya colocado en el lienzo. */
 export interface JmLayoutNode {
@@ -14,6 +15,8 @@ export interface JmLayoutNode {
   height: number;
   /** Texto que se muestra (el nombre del fichero, cortado con "…" si no cabe). */
   label: string;
+  /** Icono que va delante del texto, o null. */
+  icon: JmNodeIcon | null;
   /** Texto del tooltip: URL completa y, si lo hay, el error. */
   tooltip: string;
   /** True si es la raíz de lo que se está mostrando (la raíz del árbol, o el item elegido con "Ver desde aquí"). */

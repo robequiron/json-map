@@ -94,6 +94,10 @@
       [actions]="nodeActions"
       (nodeSelect)="onNodeSelect($event)"
       [sortable]="sortable"
+      [nodeIcons]="nodeIcons"
+      [multiSelect]="true"
+      [selectionActions]="selectionActions"
+      (selectionAction)="onSelectionAction($event)"
       (nodeAction)="onNodeAction($event)"
       (nodeMove)="onNodeMove($event)"
       (searchChange)="onMapSearch($event)"
@@ -127,6 +131,13 @@
           {{ node.file }}
           <span class="unsaved" *ngIf="csvChanges.hasOwnProperty(node.file)" title="Editado: Archivo → Guardar CSV o Ctrl/⌘ + S">● sin guardar</span>
         </dd>
+        <ng-container *ngIf="!node.virtual">
+          <dt>Icono</dt>
+          <dd>
+            <i *ngIf="iconOf(node.file) as nodeIcon" [class]="nodeIcon.icon" [style.color]="nodeIcon.color" aria-hidden="true"></i>
+            <button type="button" class="link" (click)="openIconPicker([node])">{{ iconOf(node.file) ? 'Cambiar' : 'Poner icono' }}</button>
+          </dd>
+        </ng-container>
         <dt>URL</dt>
         <dd>{{ node.url }}</dd>
         <dt>Estado</dt>
@@ -205,7 +216,12 @@
 
 <!-- Visor ampliado a pantalla completa -->
 <div class="overlay" *ngIf="expanded" (click)="expanded = null">
-  <div class="overlay__panel" [class.overlay__panel--small]="expanded === 'newFile'" (click)="$event.stopPropagation()">
+  <div
+    class="overlay__panel"
+    [class.overlay__panel--small]="expanded === 'newFile' || expanded === 'icon'"
+    [class.overlay__panel--about]="expanded === 'about'"
+    (click)="$event.stopPropagation()"
+  >
     <header class="overlay__header">
       <strong *ngIf="expanded === 'content'">{{ selected?.file }}</strong>
       <button
@@ -216,7 +232,8 @@
       >Editar</button>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos · en gris, lo que viene de otro fichero (pulsa su etiqueta para verlo)</span>
-      <strong *ngIf="expanded === 'about'">Acerca de json-map</strong>
+      <strong *ngIf="expanded === 'icon'">{{ iconFiles.length === 1 ? 'Icono de ' + iconFiles[0] : 'Icono de ' + iconFiles.length + ' ficheros' }}</strong>
+      <strong *ngIf="expanded === 'about'">Acerca de</strong>
       <strong *ngIf="expanded === 'help'">Guía de uso</strong>
       <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName) }}</strong>
       <strong *ngIf="expanded === 'schemas'">Validar con esquemas ({{ schemaIssues.length }} error{{ schemaIssues.length === 1 ? '' : 'es' }})</strong>
@@ -372,12 +389,24 @@
           <button type="submit" class="button-primary">{{ extractTarget ? 'Crear y sustituir' : jsonDocName ? 'Crear' : 'Crear y editar' }}</button>
         </div>
       </form>
+      <demo-icon-picker
+        *ngIf="expanded === 'icon'"
+        [current]="iconOf(iconFiles[0])"
+        (iconApply)="setIcon($event)"
+        (iconRemove)="setIcon(null)"
+        (pickerCancel)="expanded = null"
+      ></demo-icon-picker>
       <demo-help *ngIf="expanded === 'help'"></demo-help>
       <div class="about" *ngIf="expanded === 'about'">
-        <h2>json-map <small>demo {{ demoVersion }}</small></h2>
-        <p>Mapa de ficheros JSON de configuración que se referencian entre sí.</p>
-        
-        <p class="hint">Roberto Guerra</p>
+        <img src="assets/icon.svg" alt="" width="72" height="72">
+        <h2>{{ appInfo.productName }}</h2>
+        <p>{{ appInfo.description }}</p>
+        <dl>
+          <dt>Versión</dt>
+          <dd>{{ appInfo.version }}</dd>
+          <dt>Autor</dt>
+          <dd>{{ appInfo.author }}</dd>
+        </dl>
       </div>
       <div class="overlay__intro" *ngIf="expanded === 'rules'">
         <p class="hint">

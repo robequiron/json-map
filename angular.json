@@ -57,7 +57,12 @@
             "tsConfig": "projects/demo/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
-              "projects/demo/src/assets"
+              "projects/demo/src/assets",
+              {
+                "glob": "icon.svg",
+                "input": "electron/icons",
+                "output": "assets"
+              }
             ],
             "styles": [
               "node_modules/primeicons/primeicons.css",
@@ -78,7 +83,7 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "4kb",
-                  "maximumError": "8kb"
+                  "maximumError": "12kb"
                 }
               ],
               "outputHashing": "all"

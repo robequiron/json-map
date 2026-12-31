@@ -48,6 +48,7 @@ En la demo:
   - **Archivo:** Abrir carpeta de JSON… (todos los JSON de una carpeta), Abrir JSON… (un solo JSON con sus bloques internos), Guardar JSON y Guardar JSON como… (con un JSON abierto), Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
   - **Ayuda:** Guía de uso y Acerca de json-map. La **guía de uso** está dentro de la propia app, en un diálogo con índice a la izquierda (abrir JSON, el mapa, el panel, editar y guardar, sacar y traer bloques, JSON internos, CSV, reglas, herramientas y atajos de teclado); no abre ninguna página de fuera. Es el componente `HelpComponent` de la demo (`projects/demo/src/app/help/`): para cambiar la ayuda, se edita `help.component.html`.
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
+  - **Ayuda → Acerca de json-map:** un cuadro de diálogo pequeño, igual que el del generador de JSON Schema, con el icono de la aplicación (`electron/icons/icon.svg`), el nombre, la descripción, la versión y el autor. El nombre, la versión y el autor salen del `package.json` de la raíz (`build.productName`, `version` y `author`): al subir ahí la versión, cambia también aquí. Se cierra con **Cerrar**, con Esc o pulsando fuera.
   - **Editar:** Deshacer (Ctrl/⌘ + Z).
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`).
   - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Abrir CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
@@ -86,7 +87,7 @@ Cómo está montado (`electron/main.js`):
 
 ```bash
 npm install            # la primera vez, o cuando cambien las dependencias
-npm run electron:dist  # → release/JSON Map-1.0.0-arm64.dmg en un Mac con Apple Silicon
+npm run electron:dist  # → release/JSON Map-1.1.0-arm64.dmg en un Mac con Apple Silicon
 ```
 
 - Se genera para la arquitectura del Mac donde se ejecuta (Apple Silicon → `arm64`, Intel → `x64`). Para los dos a la vez: `npx electron-builder --mac dmg --arm64 --x64` después de `ng build demo`.
@@ -98,8 +99,8 @@ npm run electron:dist  # → release/JSON Map-1.0.0-arm64.dmg en un Mac con Appl
 
 ```bash
 npm run electron:dist:win
-# → release/JSON Map-Setup-1.0.0.exe     instalador (deja elegir la carpeta de instalación)
-# → release/JSON Map-Portable-1.0.0.exe  portable: un solo .exe que se ejecuta sin instalar
+# → release/JSON Map-Setup-1.1.0.exe     instalador (deja elegir la carpeta de instalación)
+# → release/JSON Map-Portable-1.1.0.exe  portable: un solo .exe que se ejecuta sin instalar
 ```
 
 - Se puede generar desde el Mac: electron-builder descarga lo necesario (NSIS) la primera vez. No hace falta Wine: el `.exe` lleva el icono y los datos de versión, pero no va firmado (`signExecutable: false`).
@@ -170,13 +171,18 @@ El componente ocupa el alto y el ancho de su contenedor, con un mínimo de 300 p
 | Input | `navigable` | `boolean` | Muestra debajo de cada item los botones "Ver desde aquí" y "Volver a la raíz". Por defecto `true` |
 | Input | `centerButton` | `boolean` | Muestra el botón flotante para centrar el nodo principal. Por defecto `true` |
 | Input | `centerOnLoad` | `boolean` | Al cargar un árbol nuevo en `data`, o al cambiar `layout.initialExpandDepth` en `config` (p. ej. Ver → Desplegar N niveles), centra el nodo principal (como el botón de la casa), para que no quede debajo del buscador. Por defecto `true` |
-| Input | `zoomControls` | `boolean` | Botones de zoom arriba a la izquierda: − (alejar), el porcentaje actual (clic: vuelve al 100 %) y + (acercar). Respetan `zoom.min`/`zoom.max` y se ocultan con `zoom.enabled: false`. Por defecto `true` |
-| Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima; el círculo es como los demás botones del mapa (casita, zoom). Se agarra pulsando el círculo o cualquier punto del carril y se sube o baja manteniendo pulsado; el arrastre sigue aunque el cursor se salga de la barra (pointer events con captura), con ratón, trackpad o pantalla táctil. Cursor de mano abierta encima y cerrada al arrastrar. Solo sale si el mapa es más alto que la vista. Por defecto `true` |
+| Input | `zoomControls` | `boolean` | Barra de zoom arriba a la izquierda: un carril con una lupa que se arrastra (izquierda aleja, derecha acerca) y el porcentaje debajo ([explicación](#zoom-zoom)). Se oculta con `zoom.enabled: false`. Por defecto `true` |
+| Input | `verticalScroll` | `boolean` | Barra fina de desplazamiento vertical en el borde izquierdo, con marcas y un círculo que se arrastra (o se pulsa el carril) para subir o bajar por el mapa. Mismo color que las líneas (`--jm-line-color`), al 30 % de opacidad salvo con el ratón encima; el círculo es como los demás botones del mapa (casita, lupa del zoom). Se agarra pulsando el círculo o cualquier punto del carril y se sube o baja manteniendo pulsado; el arrastre sigue aunque el cursor se salga de la barra (pointer events con captura), con ratón, trackpad o pantalla táctil. Cursor de mano abierta encima y cerrada al arrastrar. Solo sale si el mapa es más alto que la vista. Por defecto `true` |
 | Input | `sortable` | `boolean` | Permite arrastrar un nodo para cambiarlo de orden entre los de su nivel ([explicación](#ordenar-arrastrando-sortable)). Por defecto `false` |
+| Input | `nodeIcons` | `JmNodeIcon[]` | Iconos con color delante del nombre de los nodos ([explicación](#iconos-en-los-nodos-nodeicons)). Por defecto, ninguno |
+| Input | `multiSelect` | `boolean` | Permite seleccionar varios nodos ([explicación](#selección-múltiple-multiselect)). Por defecto `false` |
+| Input | `selectionActions` | `JmNodeAction[]` | Acciones comunes de los nodos seleccionados, en una barra abajo |
 | Output | `nodeSelect` | `JmNode` | Clic en un nodo. Trae el fichero, su `content` y la referencia |
 | Output | `nodeToggle` | `JmNodeToggleEvent` | Se ha plegado o desplegado un nodo |
 | Output | `nodeAction` | `JmNodeActionEvent` | Se ha pulsado una de las `actions`: `{ action, node }` |
 | Output | `nodeMove` | `JmNodeMoveEvent` | Con `sortable`, se ha soltado un nodo en otra posición: `{ node, parent, previousIndex, index }` |
+| Output | `selectionChange` | `JmNode[]` | Con `multiSelect`, han cambiado los nodos seleccionados. Los trae todos |
+| Output | `selectionAction` | `JmSelectionActionEvent` | Se ha pulsado una de las `selectionActions`: `{ action, nodes }` |
 | Output | `rootChange` | `JmNode \| null` | Ha cambiado la raíz mostrada: el item elegido, o `null` al volver al árbol completo |
 | Output | `searchChange` | `string` | Ha cambiado el texto del buscador |
 
@@ -187,6 +193,7 @@ Qué se puede hacer en el mapa:
 - **Rueda del ratón**: zoom, centrado en el puntero.
 - **Arrastrar el fondo**: mueve el mapa.
 - **Arrastrar un nodo**: mueve el mapa o, con `sortable`, cambia el nodo de orden.
+- **Mayús + arrastrar** o **Mayús, Ctrl o ⌘ + clic**, con `multiSelect`: selecciona varios nodos.
 - **Pasar el ratón** por un nodo: muestra la URL completa y, si lo hay, el error, y enseña encima sus acciones.
 
 Cómo se ve cada estado:
@@ -198,7 +205,7 @@ Cómo se ve cada estado:
 | `error` | Rojo, con la línea discontinua en rojo |
 | `cycle` / `max-depth` | Gris con borde discontinuo |
 
-Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()` vuelve al zoom inicial, `expandAll()` despliega todo, `setRoot(nodo)` y `resetRoot()` cambian la raíz mostrada, `search(texto)` busca, `goToMatch(1 | -1)` va al resultado siguiente o anterior y `clearSearch()` borra la búsqueda.
+Métodos públicos, accesibles con `@ViewChild(JsonMapComponent)`: `resetView()` vuelve al zoom inicial, `expandAll()` despliega todo, `setCollapsed(ids, plegado)` pliega o despliega esos nodos, `clearSelection()` quita la selección múltiple, `zoomIn()`, `zoomOut()` y `zoomReset()` cambian el zoom, `setRoot(nodo)` y `resetRoot()` cambian la raíz mostrada, `search(texto)` busca, `goToMatch(1 | -1)` va al resultado siguiente o anterior y `clearSearch()` borra la búsqueda.
 
 ### Centrar el nodo principal
 
@@ -248,6 +255,55 @@ onNodeMove({ parent, previousIndex, index }: JmNodeMoveEvent): void {
 ```
 
 En la demo se activa en **Ver → Ordenar arrastrando**. Solo cambia el orden en el mapa, no en los ficheros.
+
+### Iconos en los nodos (`nodeIcons`)
+
+Cada elemento dice a qué ficheros se les pone un icono y de qué color. A cada nodo se le pone el primero que coincide; los nodos sin ninguno se ven como siempre.
+
+| Propiedad | Para qué sirve |
+|---|---|
+| `file` | Nombre exacto del fichero |
+| `filePattern` | Sin `file`, expresión regular que tiene que cumplir el nombre, sin distinguir mayúsculas |
+| `icon` | Clases del icono, por ejemplo de PrimeIcons: `pi pi-filter`. La aplicación tiene que cargar esa fuente |
+| `color` | Color CSS. Sin él, el del texto del nodo |
+
+```ts
+nodeIcons: JmNodeIcon[] = [
+  { file: 'widget.config.json', icon: 'pi pi-home' },
+  { filePattern: '\\.filter\\.json$', icon: 'pi pi-filter', color: '#16a34a' },
+];
+```
+
+```html
+<jm-json-map [data]="tree" [nodeIcons]="nodeIcons"></jm-json-map>
+```
+
+El nodo se ensancha para que quepa el icono (también por encima de `nodeMaxWidth`), así que el nombre no se corta más que sin él. Sale también en `toSvg()`, pero el documento donde se use ese SVG tiene que cargar la fuente de los iconos.
+
+En la demo se ponen a mano: en el panel derecho, **Icono → Poner icono**, o con varios nodos seleccionados, **Icono** en la barra de abajo. Se elige entre todos los PrimeIcons, con buscador y color, y ahí mismo se quita. El icono es del fichero: sale en todos los sitios del mapa donde aparece. Se recuerdan en el navegador (o en la app de escritorio) por nombre de fichero; no se guardan en los JSON ni en el CSV. El PDF los incluye.
+
+### Selección múltiple (`multiSelect`)
+
+Viene desactivada. Con `[multiSelect]="true"`:
+
+- **Mayús + arrastrar** dibuja un recuadro y selecciona los nodos que toca, además de los que ya lo estaban.
+- **Mayús, Ctrl o ⌘ + clic** añade o quita un nodo. Al empezar, entra también el que estaba seleccionado con un clic.
+- Un **clic** normal en un nodo, **Esc** o la ✕ de la barra quitan la selección. También se quita al cambiar `data` o la raíz mostrada.
+
+Con algo seleccionado sale abajo una barra con cuántos hay y las `selectionActions`, que tienen la misma forma que `actions`, aunque aquí se ven a la vez `icon` y `text`. Con `statuses`, la acción solo recibe los nodos en esos estados, y no sale si no hay ninguno.
+
+```html
+<jm-json-map
+  [data]="tree"
+  [multiSelect]="true"
+  [selectionActions]="[{ name: 'copy', icon: 'pi pi-copy', text: 'Copiar nombres' }]"
+  (selectionAction)="onSelectionAction($event)"
+></jm-json-map>
+```
+
+Si la aplicación usa Esc para cerrar algo suyo, con `event.preventDefault()` el mapa conserva la selección.
+
+En la demo las acciones comunes son **Icono**, **Copiar nombres** (uno por línea, sin repetir), **Plegar** y **Desplegar**.
 
 ### Buscador
 
@@ -325,6 +381,8 @@ Con cientos de ficheros (un CSV del servidor tiene unos 700) el mapa solo **pint
 |---|---|---|
 | `enabled` | `true` | Activa el zoom con la rueda y el arrastre |
 | `min` / `max` | `0.3` / `2.5` | Límites del zoom |
+
+La barra de zoom (`zoomControls`) va de `min` a `max`. Se arrastra la lupa o se pulsa en cualquier punto del carril, y el centro de la vista no se mueve. Cerca del 100 % la lupa se queda en el 100 %, y pulsar el porcentaje vuelve a él. Con la barra enfocada, las flechas acercan y alejan, e Inicio vuelve al 100 %. La rueda del ratón mueve también la lupa. En reposo la barra se ve atenuada, para no distraer del mapa; con el ratón encima, enfocada o al arrastrar, se ve del todo y la lupa toma el color de los botones (`actionHoverBackground`) y crece un poco. En pantallas táctiles se ve siempre.
 
 ## Cargar el árbol (`JsonTreeLoaderService`)
 
@@ -911,6 +969,8 @@ projects/
           map-config.model.ts                 JmTheme, JmLayoutOptions, JmZoomOptions, JmMapConfig
           map-layout.model.ts                 JmLayout, JmLayoutNode, JmLayoutEdge, JmNodeToggleEvent, JmNodeMoveEvent
           node-action.model.ts                JmNodeAction, JmNodeActionEvent
+          node-icon.model.ts                  JmNodeIcon
+          selection.model.ts                  JmSelectionActionEvent
         core/
           reference-finder.ts                 encuentra las referencias dentro de un JSON
           json-tree-builder.ts                construye el árbol
@@ -918,6 +978,7 @@ projects/
           forest.ts                           buildForest / toDocumentMap: todos los JSON bajo #
           report.ts                           buildMapReport / reportToHtml: informe y PDF
           map-config.ts                       valores por defecto y variables CSS
+          node-icons.ts                       qué icono lleva cada nodo y cómo se dibuja
           tree-layout.ts                      coloca los nodos y las líneas
         services/json-tree-loader.service.ts  carga el árbol con HttpClient
         components/json-map/                  <jm-json-map>

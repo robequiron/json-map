@@ -1,0 +1,42 @@
+<div class="colors">
+  <span>Color</span>
+  <button type="button" class="colors__default" [class.colors--chosen]="!selectedColor" (click)="selectedColor = ''">El del texto</button>
+  <button
+    type="button"
+    class="colors__swatch"
+    *ngFor="let color of colors"
+    [class.colors--chosen]="selectedColor === color"
+    [style.background]="color"
+    [title]="color"
+    [attr.aria-label]="'Color ' + color"
+    (click)="selectedColor = color"
+  ></button>
+  <label title="Otro color">
+    Otro
+    <input type="color" [ngModel]="customColor" (ngModelChange)="selectedColor = $event" />
+  </label>
+</div>
+
+<input class="filter" type="search" placeholder="Buscar icono (en inglés): file, user, chart…" [(ngModel)]="filterText" />
+
+<div class="icons" [style.color]="selectedColor || null">
+  <button
+    type="button"
+    *ngFor="let name of iconNames"
+    [class.icons--chosen]="selectedIcon === 'pi pi-' + name"
+    [title]="name"
+    [attr.aria-label]="name"
+    (click)="selectedIcon = 'pi pi-' + name"
+    (dblclick)="apply()"
+  >
+    <i [class]="'pi pi-' + name" aria-hidden="true"></i>
+  </button>
+  <p *ngIf="!iconNames.length">Ningún icono contiene ese texto.</p>
+</div>
+
+<div class="actions">
+  <button type="button" *ngIf="current" (click)="iconRemove.emit()">Quitar icono</button>
+  <span class="actions__spacer"></span>
+  <button type="button" (click)="pickerCancel.emit()">Cancelar</button>
+  <button type="button" class="actions__apply" [disabled]="!selectedIcon" (click)="apply()">Aplicar</button>
+</div>

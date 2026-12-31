@@ -39,7 +39,7 @@
   <button type="button" class="jm-search__btn" title="Cerrar el buscador (Esc)" aria-label="Cerrar el buscador" (click)="closeSearch()">✕</button>
 </div>
 
-<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" [class.jm-canvas--sorting]="sortingId !== null" (mousedown)="onPanStart($event)">
+<svg class="jm-canvas" [class.jm-canvas--searching]="searchText.trim()" [class.jm-canvas--sorting]="sortingId !== null" [class.jm-canvas--marquee]="marquee?.moved" (mousedown)="onPanStart($event)">
   <g *ngIf="layout" [attr.transform]="transform">
     <!-- Líneas, debajo de los nodos -->
     <g *ngFor="let edge of visible.edges; trackBy: trackEdge" class="jm-edge" [ngClass]="'jm-edge--' + edge.status">
@@ -57,6 +57,7 @@
       [class.jm-node--virtual]="item.node.virtual"
       [class.jm-node--isolated]="item.node.isolated"
       [class.jm-node--selected]="item.node.id === selectedId"
+      [class.jm-node--multi-selected]="selection.has(item.node.id)"
       [class.jm-node--match]="isMatch(item)"
       [class.jm-node--current-match]="isCurrentMatch(item)"
       [class.jm-node--sorting]="item.node.id === sortingId"
@@ -68,7 +69,13 @@
     >
       <title>{{ item.tooltip }}</title>
       <rect class="jm-node__box" [attr.width]="item.width" [attr.height]="item.height"></rect>
-      <text class="jm-node__label" [attr.x]="item.width / 2" [attr.y]="item.height / 2">{{ item.label }}</text>
+      <text class="jm-node__label" [attr.x]="item.width / 2" [attr.y]="item.height / 2"
+        ><tspan
+          *ngIf="glyphOf(item) as glyph"
+          class="jm-node__icon"
+          [style.font-family]="glyph.fontFamily"
+          [style.fill]="item.icon?.color"
+        >{{ glyph.text }}</tspan><tspan [attr.dx]="glyphOf(item) ? iconGap : null">{{ item.label }}</tspan></text>
 
       <g
         *ngIf="item.hasChildren"
@@ -156,6 +163,16 @@
 
     </g>
   </g>
+
+  <!-- Recuadro de selección -->
+  <rect
+    *ngIf="marqueeBox as box"
+    class="jm-marquee"
+    [attr.x]="box.left"
+    [attr.y]="box.top"
+    [attr.width]="box.right - box.left"
+    [attr.height]="box.bottom - box.top"
+  ></rect>
 </svg>
 
 <button
@@ -168,13 +185,47 @@
   <i class="pi pi-home" aria-hidden="true"></i>
 </button>
 
-<div class="jm-zoom" *ngIf="zoomControls && zoomEnabled && layout">
-  <button type="button" class="jm-zoom__btn" title="Alejar" aria-label="Alejar" (click)="zoomOut()" [disabled]="atMinZoom">
-    <i class="pi pi-minus" aria-hidden="true"></i>
+<div class="jm-zoom" *ngIf="zoomControls && zoomEnabled && layout" [class.jm-zoom--active]="zoomDragging">
+  <div
+    class="jm-zoom__track"
+    #zoomTrack
+    role="slider"
+    tabindex="0"
+    title="Arrastra para acercar o alejar"
+    aria-label="Zoom"
+    [attr.aria-valuemin]="minZoomPercent"
+    [attr.aria-valuemax]="maxZoomPercent"
+    [attr.aria-valuenow]="zoomPercent"
+    (pointerdown)="onZoomStart($event)"
+    (pointermove)="onZoomMove($event)"
+    (pointerup)="onZoomEnd($event)"
+    (pointercancel)="onZoomEnd($event)"
+    (keydown)="onZoomKey($event)"
+  >
+    <span class="jm-zoom__line"></span>
+    <span class="jm-zoom__knob" [style.left.%]="zoomRatio * 100">
+      <i class="pi pi-search" aria-hidden="true"></i>
+    </span>
+  </div>
+  <button type="button" class="jm-zoom__value" title="Volver al 100 %" [style.left.%]="zoomRatio * 100" (click)="zoomReset()">
+    {{ zoomPercent }} %
   </button>
-  <button type="button" class="jm-zoom__value" title="Volver al 100 %" (click)="zoomReset()">{{ zoomPercent }} %</button>
-  <button type="button" class="jm-zoom__btn" title="Acercar" aria-label="Acercar" (click)="zoomIn()" [disabled]="atMaxZoom">
-    <i class="pi pi-plus" aria-hidden="true"></i>
+</div>
+
+<!-- Acciones comunes de los nodos seleccionados -->
+<div class="jm-selection" *ngIf="selection.size && !marquee?.moved">
+  <span class="jm-selection__count">{{ selection.size }} {{ selection.size === 1 ? 'seleccionado' : 'seleccionados' }}</span>
+  <button
+    type="button"
+    *ngFor="let action of visibleSelectionActions; trackBy: trackAction"
+    [title]="action.title || action.name"
+    (click)="onSelectionActionClick(action)"
+  >
+    <i *ngIf="action.icon" [class]="action.icon" aria-hidden="true"></i>
+    {{ action.text || (action.icon ? '' : action.name) }}
+  </button>
+  <button type="button" title="Quitar la selección (Esc)" aria-label="Quitar la selección" (click)="clearSelection()">
+    <i class="pi pi-times" aria-hidden="true"></i>
   </button>
 </div>
 

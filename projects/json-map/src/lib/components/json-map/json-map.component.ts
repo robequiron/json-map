@@ -14,9 +14,12 @@ import {
   ViewChild,
 } from '@angular/core';
 import { resolveMapConfig, themeToCssVars } from '../../core/map-config';
-import { computeLayout, initialCollapsed, moveBranch } from '../../core/tree-layout';
+import { compileNodeIcons, readIconGlyph } from '../../core/node-icons';
+import { JM_NODE_ICON_GAP, computeLayout, initialCollapsed, moveBranch } from '../../core/tree-layout';
 import { JmNode } from '../../models/json-node.model';
 import { JmNodeAction, JmNodeActionEvent } from '../../models/node-action.model';
+import { JmIconGlyph, JmNodeIcon } from '../../models/node-icon.model';
+import { JmMarqueeState, JmSelectionActionEvent } from '../../models/selection.model';
 import { JmSearchScope } from '../../models/search.model';
 import { JmMapConfig, JmResolvedMapConfig } from '../../models/map-config.model';
 import {
@@ -43,8 +46,10 @@ const EDGE_INTERVAL = 20;
 /** Separación entre el primer o el último nodo y la línea que señala el destino, en unidades del mapa. */
 const DROP_LINE_GAP = 8;
 const ZOOM_STEP = 1.1;
-/** Paso de los botones de zoom (+ y −): más grande que el de la rueda. */
+/** Paso de `zoomIn` y `zoomOut` (flechas en la barra de zoom): más grande que el de la rueda. */
 const ZOOM_BUTTON_STEP = 1.25;
+/** Al arrastrar la lupa a menos de esta distancia del 100 %, se queda en el 100 %. */
+const ZOOM_SNAP = 0.04;
 /** Separación entre los centros de los botones de acción, en px. */
 const ACTION_SPACING = 26;
 /** Máximo de acciones por item. Si se configuran más, se usan las primeras y se avisa en la consola. */
@@ -108,7 +113,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
    * quede debajo del buscador o fuera de la vista. Con false, el mapa empieza arriba a la izquierda.
    */
   @Input() centerOnLoad = true;
-  /** Muestra arriba a la izquierda los botones de zoom (− y +) con el porcentaje actual. */
+  /** Muestra arriba a la izquierda la barra de zoom: una lupa que se arrastra, con el porcentaje debajo. */
   @Input() zoomControls = true;
   /**
    * Barra de desplazamiento vertical en el borde izquierdo: un círculo que se arrastra para subir o bajar
@@ -120,6 +125,15 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
    * emite `nodeMove`, y es la aplicación la que cambia los datos.
    */
   @Input() sortable = false;
+  /** Iconos que salen delante del nombre de los nodos, según su fichero. */
+  @Input() nodeIcons: JmNodeIcon[] = [];
+  /**
+   * Permite seleccionar varios nodos: Mayús + arrastrar dibuja un recuadro, y Mayús, Ctrl o ⌘ + clic añade o quita
+   * uno. Con algo seleccionado sale abajo una barra con las `selectionActions`.
+   */
+  @Input() multiSelect = false;
+  /** Acciones comunes de los nodos seleccionados. Al pulsarlas se emite `selectionAction`. */
+  @Input() selectionActions: JmNodeAction[] = [];
 
   /** Se emite al hacer clic en un nodo, con el nodo (incluye su `content`). */
   @Output() readonly nodeSelect = new EventEmitter<JmNode>();
@@ -133,6 +147,11 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   @Output() readonly rootChange = new EventEmitter<JmNode | null>();
   /** Se emite al cambiar el texto buscado, para que la aplicación pueda buscar lo mismo en otros sitios (p. ej. en el visor del JSON). */
   @Output() readonly searchChange = new EventEmitter<string>();
+
+  /** Con `multiSelect`, se emite al cambiar los nodos seleccionados, con todos ellos. */
+  @Output() readonly selectionChange = new EventEmitter<JmNode[]>();
+  /** Se emite al pulsar una de las `selectionActions`, con la acción y los nodos. */
+  @Output() readonly selectionAction = new EventEmitter<JmSelectionActionEvent>();
 
   layout: JmLayout | null = null;
   selectedId: string | null = null;
@@ -159,7 +178,18 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   viewRootId: string | null = null;
   /** Dónde quedaría el nodo que se arrastra, o null si no cambiaría de sitio. */
   dropLine: JmDropLine | null = null;
+  /** True mientras se arrastra la lupa de la barra de zoom. */
+  zoomDragging = false;
+  /** Carril de la barra de zoom, para saber dónde se ha pulsado. */
+  @ViewChild('zoomTrack') zoomTrack?: ElementRef<HTMLElement>;
+  /** Separación entre el icono de un nodo y su texto, en px. */
+  readonly iconGap = JM_NODE_ICON_GAP;
+  /** Nodos de la selección múltiple, por id. */
+  selection: ReadonlyMap<string, JmNode> = new Map();
+  /** Recuadro de selección que se está dibujando, o null. */
+  marquee: JmMarqueeState | null = null;
 
+  private iconOf = compileNodeIcons([]);
   private matchSet = new Set<string>();
   private hoveredId: string | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -191,7 +221,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     this.zone.runOutsideAngular(() => {
       const onMove = (event: MouseEvent): void => this.onPanMove(event);
       const onUp = (): void => {
-        if (this.drag || this.sort) {
+        if (this.drag || this.sort || this.marquee) {
           this.zone.run(() => {
             this.onPanEnd();
             this.cdr.markForCheck();
@@ -278,6 +308,17 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
         this.actions,
       );
     }
+    if (changes['nodeIcons']) {
+      this.iconOf = compileNodeIcons(this.nodeIcons ?? []);
+    }
+    if (changes['data'] || (changes['multiSelect'] && !this.multiSelect)) {
+      this.marquee = null;
+      if (this.selection.size) {
+        this.selection = new Map();
+        // Se avisa después: la aplicación está a mitad de su detección de cambios.
+        setTimeout(() => this.selectionChange.emit([...this.selection.values()]));
+      }
+    }
     const previousDepth = this.resolved.layout.initialExpandDepth;
     if (changes['config']) {
       this.resolved = resolveMapConfig(this.config);
@@ -352,6 +393,11 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     if (this.suppressClick) {
       return;
     }
+    if (this.multiSelect && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+      this.toggleSelected(item.node);
+      return;
+    }
+    this.clearSelection();
     this.selectedId = item.node.id;
     this.nodeSelect.emit(item.node);
   }
@@ -491,7 +537,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
         copy.style.setProperty(prop, computed.getPropertyValue(prop));
       }
     });
-    clone.querySelectorAll('.jm-overlay, .jm-toggle, title').forEach((n) => n.remove());
+    clone.querySelectorAll('.jm-overlay, .jm-toggle, .jm-marquee, title').forEach((element) => element.remove());
     clone.querySelector(':scope > g')?.removeAttribute('transform');
     const { width, height } = this.layout;
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -645,27 +691,74 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     return this.resolved.zoom.enabled;
   }
 
-  /** True en el zoom mínimo de config.zoom (el botón − se desactiva). */
-  get atMinZoom(): boolean {
-    return this.scale <= this.resolved.zoom.min;
-  }
-
-  /** True en el zoom máximo de config.zoom (el botón + se desactiva). */
-  get atMaxZoom(): boolean {
-    return this.scale >= this.resolved.zoom.max;
-  }
-
   /** Zoom en porcentaje entero, para mostrarlo: 100 = tamaño real. */
   get zoomPercent(): number {
     return Math.round(this.scale * 100);
   }
 
-  /** Botón +: acerca, manteniendo fijo el centro de la vista. */
+  /** Límites de config.zoom en porcentaje, para la barra de zoom. */
+  get minZoomPercent(): number {
+    return Math.round(this.resolved.zoom.min * 100);
+  }
+
+  get maxZoomPercent(): number {
+    return Math.round(this.resolved.zoom.max * 100);
+  }
+
+  /**
+   * Posición de la lupa, de 0 (zoom mínimo) a 1 (máximo). La escala es logarítmica: el mismo recorrido
+   * multiplica siempre el zoom por lo mismo, así que alejar y acercar cuestan igual.
+   */
+  get zoomRatio(): number {
+    const { min, max } = this.resolved.zoom;
+    return max > min ? Math.min(1, Math.max(0, Math.log(this.scale / min) / Math.log(max / min))) : 0;
+  }
+
+  /** Pulsar la lupa o el carril: empieza a arrastrar y pone ese zoom. El puntero se captura en el carril. */
+  onZoomStart(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+    event.stopPropagation();
+    this.zoomTrack?.nativeElement.setPointerCapture(event.pointerId);
+    this.zoomDragging = true;
+    this.zoomToPointer(event.clientX);
+  }
+
+  onZoomMove(event: PointerEvent): void {
+    if (this.zoomDragging) {
+      this.zoomToPointer(event.clientX);
+    }
+  }
+
+  onZoomEnd(event: PointerEvent): void {
+    this.zoomDragging = false;
+    const track = this.zoomTrack?.nativeElement;
+    if (track?.hasPointerCapture(event.pointerId)) {
+      track.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  /** Con la barra de zoom enfocada: flechas para acercar y alejar, Inicio para volver al 100 %. */
+  onZoomKey(event: KeyboardEvent): void {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      this.zoomIn();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      this.zoomOut();
+    } else if (event.key === 'Home') {
+      this.zoomReset();
+    } else {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  /** Acerca un paso, manteniendo fijo el centro de la vista. */
   zoomIn(): void {
     this.zoomAroundCenter(this.scale * ZOOM_BUTTON_STEP);
   }
 
-  /** Botón −: aleja, manteniendo fijo el centro de la vista. */
+  /** Aleja un paso, manteniendo fijo el centro de la vista. */
   zoomOut(): void {
     this.zoomAroundCenter(this.scale / ZOOM_BUTTON_STEP);
   }
@@ -754,10 +847,26 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   }
 
   onPanStart(event: MouseEvent): void {
-    if (!this.resolved.zoom.enabled || event.button !== 0) {
+    if (event.button !== 0) {
       return;
     }
     this.suppressClick = false;
+    if (this.multiSelect && event.shiftKey) {
+      // Sin esto, el navegador ampliaría la selección de texto de la página hasta aquí.
+      event.preventDefault();
+      this.marquee = {
+        startX: event.clientX,
+        startY: event.clientY,
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        moved: false,
+        previousSelection: this.selection,
+      };
+      return;
+    }
+    if (!this.resolved.zoom.enabled) {
+      return;
+    }
     if (this.sort) {
       return;
     }
@@ -771,6 +880,10 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
         this.moveSort(event);
         this.cdr.markForCheck();
       });
+    }
+    if (this.marquee) {
+      this.moveMarquee(event);
+      return;
     }
     if (!this.drag) {
       return;
@@ -788,15 +901,16 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
 
   onPanEnd(): void {
     // Si ha habido arrastre, el clic que llega justo después no selecciona nodos.
-    this.suppressClick = !!this.drag?.moved || !!this.sort?.moved;
+    this.suppressClick = !!this.drag?.moved || !!this.sort?.moved || !!this.marquee?.moved;
     this.drag = null;
+    this.endMarquee();
     this.dropNode();
   }
 
   /** Con `sortable`, al pulsar un nodo que tiene hermanos se prepara para arrastrarlo. */
   onSortStart(item: JmLayoutNode, event: MouseEvent): void {
     const isToggle = (event.target as Element).closest('.jm-toggle') !== null;
-    if (!this.sortable || event.button !== 0 || item.isRoot || isToggle) {
+    if (!this.sortable || event.button !== 0 || (this.multiSelect && event.shiftKey) || item.isRoot || isToggle) {
       return;
     }
     const parent = this.viewRoot && findParent(this.viewRoot, item.node.id);
@@ -820,8 +934,60 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
     };
   }
 
+  /** Recuadro de selección en px del lienzo, o null si no se está dibujando. */
+  get marqueeBox(): JmBox | null {
+    if (!this.marquee?.moved) {
+      return null;
+    }
+    const { startX, startY, pointerX, pointerY } = this.marquee;
+    const { left, top } = this.host.nativeElement.getBoundingClientRect();
+    return {
+      left: Math.min(startX, pointerX) - left,
+      top: Math.min(startY, pointerY) - top,
+      right: Math.max(startX, pointerX) - left,
+      bottom: Math.max(startY, pointerY) - top,
+    };
+  }
+
+  /** Acciones comunes que se pueden usar con lo seleccionado: las que admite el estado de algún nodo. */
+  get visibleSelectionActions(): JmNodeAction[] {
+    return (this.selectionActions ?? []).filter((action) => this.selectedNodesFor(action).length > 0);
+  }
+
+  onSelectionActionClick(action: JmNodeAction): void {
+    this.selectionAction.emit({ action, nodes: this.selectedNodesFor(action) });
+  }
+
+  /** Quita la selección múltiple. */
+  clearSelection(): void {
+    if (this.selection.size) {
+      this.changeSelection(new Map());
+    }
+  }
+
+  /** Pliega o despliega los nodos con esos ids. */
+  setCollapsed(ids: string[], collapsed: boolean): void {
+    ids.forEach((id) => (collapsed ? this.collapsed.add(id) : this.collapsed.delete(id)));
+    this.relayout();
+    this.cdr.markForCheck();
+  }
+
+  /** Esc cancela el arrastre de un nodo y quita la selección múltiple, salvo que la aplicación ya haya usado la tecla (`preventDefault`). */
+  @HostListener('window:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    this.cancelSort();
+    if (!event.defaultPrevented) {
+      this.marquee = null;
+      this.clearSelection();
+    }
+  }
+
+  /** Icono de un nodo tal como se dibuja, o null si no tiene. */
+  glyphOf(item: JmLayoutNode): JmIconGlyph | null {
+    return item.icon ? readIconGlyph(item.icon.icon) : null;
+  }
+
   /** Termina el arrastre de un nodo sin cambiar nada. */
-  @HostListener('window:keydown.escape')
   @HostListener('window:blur')
   cancelSort(): void {
     this.stopEdgeScroll();
@@ -846,6 +1012,86 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
 
   trackNav(_: number, button: JmNavButton): string {
     return button.id;
+  }
+
+  /** Pone el zoom que marca el ratón en el carril. */
+  private zoomToPointer(clientX: number): void {
+    const track = this.zoomTrack?.nativeElement;
+    if (!track) {
+      return;
+    }
+    const { left, width } = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - left) / width));
+    const { min, max } = this.resolved.zoom;
+    const requestedScale = min * Math.pow(max / min, ratio);
+    this.zoomAroundCenter(Math.abs(requestedScale - 1) < ZOOM_SNAP ? 1 : requestedScale);
+  }
+
+  /** Añade o quita un nodo de la selección. Al empezarla, entra también el que estaba seleccionado con un clic. */
+  private toggleSelected(node: JmNode): void {
+    if (node.virtual) {
+      return;
+    }
+    const selection = new Map(this.selection);
+    const clickedItem = this.layout?.nodes.find((item) => item.node.id === this.selectedId);
+    if (!selection.size && clickedItem && !clickedItem.node.virtual && clickedItem.node.id !== node.id) {
+      selection.set(clickedItem.node.id, clickedItem.node);
+    }
+    this.selectedId = null;
+    if (!selection.delete(node.id)) {
+      selection.set(node.id, node);
+    }
+    this.changeSelection(selection);
+  }
+
+  private changeSelection(selection: ReadonlyMap<string, JmNode>): void {
+    this.selection = selection;
+    this.selectionChange.emit([...selection.values()]);
+    this.cdr.markForCheck();
+  }
+
+  private selectedNodesFor(action: JmNodeAction): JmNode[] {
+    return [...this.selection.values()].filter((node) => !action.statuses || action.statuses.includes(node.status));
+  }
+
+  /** Agranda el recuadro y marca los nodos que toca. Se llama fuera de Angular: solo repinta el mapa. */
+  private moveMarquee(event: MouseEvent): void {
+    if (!this.marquee) {
+      return;
+    }
+    this.marquee.pointerX = event.clientX;
+    this.marquee.pointerY = event.clientY;
+    const { startX, startY, previousSelection } = this.marquee;
+    if (!this.marquee.moved && Math.hypot(event.clientX - startX, event.clientY - startY) < DRAG_THRESHOLD) {
+      return;
+    }
+    this.marquee.moved = true;
+    const start = this.toMapPoint(startX, startY);
+    const end = this.toMapPoint(event.clientX, event.clientY);
+    const box: JmBox = {
+      left: Math.min(start.x, end.x),
+      top: Math.min(start.y, end.y),
+      right: Math.max(start.x, end.x),
+      bottom: Math.max(start.y, end.y),
+    };
+    const touchedNodes = (this.layout?.nodes ?? []).filter(
+      (item) =>
+        !item.node.virtual &&
+        overlaps(box, { left: item.x, top: item.y, right: item.x + item.width, bottom: item.y + item.height }),
+    );
+    this.selection = new Map([
+      ...previousSelection,
+      ...touchedNodes.map((item): [string, JmNode] => [item.node.id, item.node]),
+    ]);
+    this.repaintNextFrame();
+  }
+
+  private endMarquee(): void {
+    const wasMoved = this.marquee?.moved;
+    this.marquee = null;
+    if (wasMoved) {
+      this.changeSelection(this.selection);
+    }
   }
 
   private moveSort(event: MouseEvent): void {
@@ -965,7 +1211,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
 
   private relayout(): void {
     const root = this.viewRoot;
-    this.layout = root ? computeLayout(root, this.resolved.layout, this.collapsed, this.resolved.theme.fontSize) : null;
+    this.layout = root ? computeLayout(root, this.resolved.layout, this.collapsed, this.resolved.theme.fontSize, this.iconOf) : null;
     if (this.sort && this.layout) {
       this.sort.restLayout = this.layout;
       this.updateSort();
@@ -973,6 +1219,7 @@ export class JsonMapComponent implements OnChanges, OnDestroy {
   }
 
   private afterRootChange(): void {
+    this.clearSelection();
     this.resetView();
     if (this.searchText) {
       this.search(this.searchText);

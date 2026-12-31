@@ -9,9 +9,10 @@ import { JsonMapModule } from '@robequiron/json-map';
 import { JsonViewerModule } from '@robequiron/json-viewer';
 import { AppComponent } from './app.component';
 import { HelpComponent } from './help/help.component';
+import { IconPickerComponent } from './icon-picker/icon-picker.component';
 
 @NgModule({
-  declarations: [AppComponent, HelpComponent],
+  declarations: [AppComponent, HelpComponent, IconPickerComponent],
   imports: [BrowserModule, BrowserAnimationsModule, FormsModule, ConfirmDialogModule, DropdownModule, JsonMapModule, JsonViewerModule],
   providers: [ConfirmationService],
   bootstrap: [AppComponent],

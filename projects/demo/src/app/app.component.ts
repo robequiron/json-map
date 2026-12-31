@@ -10,6 +10,8 @@ import {
   JmNode,
   JmNodeAction,
   JmNodeActionEvent,
+  JmNodeIcon,
+  JmSelectionActionEvent,
   JmNodeMoveEvent,
   JmReferenceRule,
   JsonMapComponent,
@@ -33,11 +35,22 @@ import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
 import { DemoMenu, DemoMenuItem } from './models/demo-menu.model';
 import { DemoTheme } from './models/demo-theme.model';
+import { DemoIconChoice } from './models/icon-choice.model';
+import { iconFontCss, loadNodeIcons, storeNodeIcons } from './node-icons-storage';
+import workspacePackage from '../../../../package.json';
 
 /** Ancho inicial y límites del panel de la derecha, en px. */
 const PANEL_WIDTH = 380;
 const PANEL_MIN_WIDTH = 280;
 const MAP_MIN_WIDTH = 240;
+
+/** Acciones comunes de los nodos seleccionados (input `selectionActions` del mapa). */
+const SELECTION_ACTIONS: JmNodeAction[] = [
+  { name: 'icon', icon: 'pi pi-palette', text: 'Icono', title: 'Poner o quitar el icono de los ficheros seleccionados' },
+  { name: 'copy', icon: 'pi pi-copy', text: 'Copiar nombres', title: 'Copiar los nombres de los ficheros, uno por línea' },
+  { name: 'collapse', icon: 'pi pi-minus', text: 'Plegar', title: 'Plegar los nodos seleccionados' },
+  { name: 'expand', icon: 'pi pi-plus', text: 'Desplegar', title: 'Desplegar los nodos seleccionados' },
+];
 
 /**
  * Demo de @robequiron/json-map.
@@ -205,13 +218,29 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'schemas' | 'newFile' | null = null;
-  /** Versión de la demo, para Ayuda → Acerca de. */
-  readonly demoVersion = '1.0.0';
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'schemas' | 'newFile' | 'icon' | null = null;
+  /** Lo que sale en Ayuda → Acerca de. El nombre, la versión y el autor son los del package.json de la raíz. */
+  readonly appInfo = {
+    productName: workspacePackage.build.productName,
+    description: 'Mapa de ficheros JSON de configuración que se referencian entre sí',
+    version: workspacePackage.version,
+    author: workspacePackage.author,
+  };
   /** JSON compuesto (con todos sus hijos) del último item sobre el que se pulsó la acción compose. */
   composed: unknown = null;
   /** Tramos del JSON compuesto que vienen de otro fichero: fondo gris y etiqueta para ir a él. */
   composedRegions: JvRegion[] = [];
+
+  /** Ruta de las reglas guardadas en la app de escritorio, o null si se usan las originales. */
+  savedRulesPath: string | null = null;
+  /** Puente con Electron (electron/preload.js). undefined en el navegador. */
+  readonly desktop = (window as unknown as { jsonMapDesktop?: DemoDesktopBridge }).jsonMapDesktop;
+  /** Iconos que se han puesto a los ficheros. Se recuerdan. */
+  nodeIcons: JmNodeIcon[] = loadNodeIcons();
+  /** Ficheros a los que se les está poniendo el icono (diálogo `icon`). */
+  iconFiles: string[] = [];
+  /** Acciones comunes de los nodos seleccionados en el mapa. */
+  readonly selectionActions: JmNodeAction[] = SELECTION_ACTIONS;
 
   private folderContents: Record<string, unknown> = {};
   /** Punteros con error de esquema de cada fichero, para marcarlos en el visor ([errorPointers]). */
@@ -229,11 +258,6 @@ export class AppComponent implements OnInit {
   private normalViewTree: JmNode | null = null;
   private resizeStartX = 0;
   private resizeStartWidth = 0;
-
-  /** Ruta de las reglas guardadas en la app de escritorio, o null si se usan las originales. */
-  savedRulesPath: string | null = null;
-  /** Puente con Electron (electron/preload.js). undefined en el navegador. */
-  readonly desktop = (window as unknown as { jsonMapDesktop?: DemoDesktopBridge }).jsonMapDesktop;
 
   constructor(
     private readonly loader: JsonTreeLoaderService,
@@ -256,6 +280,45 @@ export class AppComponent implements OnInit {
         this.nodeActions = [];
       },
     });
+  }
+
+  /** Acciones comunes de la selección múltiple del mapa. */
+  onSelectionAction({ action, nodes }: JmSelectionActionEvent): void {
+    const files = uniqueFiles(nodes);
+    this.lastAction = `${action.name} → ${files.length} ficheros`;
+    switch (action.name) {
+      case 'icon':
+        this.openIconPicker(nodes);
+        break;
+      case 'copy':
+        navigator.clipboard?.writeText(files.join('\n')).catch(() => undefined);
+        break;
+      case 'collapse':
+      case 'expand': {
+        const parentIds = nodes.filter((node) => node.children.length > 0).map((node) => node.id);
+        this.map?.setCollapsed(parentIds, action.name === 'collapse');
+        break;
+      }
+    }
+  }
+
+  /** Icono puesto a un fichero, o null. */
+  iconOf(file: string): JmNodeIcon | null {
+    return this.nodeIcons.find((nodeIcon) => nodeIcon.file === file) ?? null;
+  }
+
+  openIconPicker(nodes: JmNode[]): void {
+    this.iconFiles = uniqueFiles(nodes);
+    this.expanded = 'icon';
+  }
+
+  /** Pone el icono a los ficheros elegidos (en todos los sitios del mapa donde salen), o lo quita con null. */
+  setIcon(choice: DemoIconChoice | null): void {
+    const otherIcons = this.nodeIcons.filter((nodeIcon) => !this.iconFiles.includes(nodeIcon.file ?? ''));
+    const newIcons = choice ? this.iconFiles.map((file): JmNodeIcon => ({ file, ...choice })) : [];
+    this.nodeIcons = [...otherIcons, ...newIcons];
+    storeNodeIcons(this.nodeIcons);
+    this.expanded = null;
   }
 
   /** Cambia el orden de un nodo en el mapa. Al recargar vuelve al de los ficheros. */
@@ -788,9 +851,11 @@ export class AppComponent implements OnInit {
   }
 
   /** Esc cierra, por orden: el diálogo a pantalla completa, el menú Herramientas o el panel derecho. */
-  @HostListener('document:keydown.escape')
-  closeExpanded(): void {
+  @HostListener('document:keydown.escape', ['$event'])
+  closeExpanded(event: Event): void {
     if (this.expanded || this.openMenu) {
+      // El mapa no quita la selección múltiple si Esc ha cerrado un diálogo o un menú.
+      event.preventDefault();
       this.expanded = null;
       this.openMenu = null;
       return;
@@ -956,7 +1021,7 @@ export class AppComponent implements OnInit {
     const html = reportToHtml(buildMapReport(this.fullTree ?? this.tree), {
       title: `Mapa de ${this.tree.file === '#' ? 'todos los JSON (#)' : this.tree.file}`,
       svg: this.map?.toSvg(),
-    });
+    }).replace('</style>', () => `${iconFontCss()}</style>`);
     // Se imprime desde un iframe oculto para no abrir otra ventana (los bloqueadores de ventanas no la frenan).
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
@@ -970,7 +1035,10 @@ export class AppComponent implements OnInit {
     doc.write(html);
     doc.close();
     frame.contentWindow.onafterprint = () => frame.remove();
-    setTimeout(() => frame.contentWindow?.print(), 100);
+    // Se espera a la fuente de los iconos, como mucho un segundo.
+    const iconFont = doc.fonts.load('13px primeicons').catch(() => []);
+    const timeLimit = new Promise((resolve) => setTimeout(resolve, 1000));
+    Promise.race([iconFont, timeLimit]).then(() => setTimeout(() => frame.contentWindow?.print(), 100));
   }
 
   toggleMenu(label: string): void {
@@ -2133,4 +2201,9 @@ function pointerSegments(pointer: string): string[] {
 /** Escapa un texto para meterlo en el mensaje HTML del diálogo de confirmación. */
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Ficheros de unos nodos, sin repetir: el mismo puede salir en varios sitios del mapa. */
+function uniqueFiles(nodes: JmNode[]): string[] {
+  return [...new Set(nodes.map((node) => node.file))];
 }

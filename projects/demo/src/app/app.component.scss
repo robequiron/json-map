@@ -223,14 +223,6 @@ pre {
   padding: 24px;
   background: rgb(15 23 42 / 0.5);
 
-  // Diálogo pequeño (Nuevo fichero), centrado, en lugar de pantalla completa.
-  &__panel--small {
-    flex: 0 1 560px;
-    align-self: center;
-    margin: 0 auto;
-    max-height: 100%;
-  }
-
   &__panel {
     display: flex;
     flex-direction: column;
@@ -240,6 +232,22 @@ pre {
     border-radius: 8px;
     box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
     overflow: hidden;
+  }
+
+  // Diálogo pequeño (Nuevo fichero e Icono), centrado, en lugar de pantalla completa.
+  &__panel--small {
+    flex: 0 1 560px;
+    align-self: center;
+    margin: 0 auto;
+    max-height: 100%;
+  }
+
+  // Ayuda → Acerca de: del tamaño de su contenido, como en el generador de JSON Schema.
+  &__panel--about {
+    flex: 0 1 360px;
+    align-self: center;
+    margin: 0 auto;
+    max-height: 100%;
   }
 
   &__header {
@@ -283,18 +291,36 @@ pre {
 
 // Ayuda → Acerca de.
 .about {
-  padding: 24px 28px;
-  line-height: 1.6;
+  padding: 16px;
+  text-align: center;
 
   h2 {
-    margin: 0 0 12px;
-    font-size: 20px;
+    margin: 8px 0 4px;
+    font-size: 17px;
+  }
 
-    small {
-      font-size: 13px;
-      font-weight: normal;
-      color: #64748b;
-    }
+  p {
+    margin: 0 0 16px;
+    color: #64748b;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    text-align: left;
+  }
+
+  dt {
+    color: #64748b;
+    text-align: right;
+  }
+
+  dd {
+    margin: 0;
+    font-family: inherit;
+    word-break: normal;
   }
 }
 
@@ -434,7 +460,8 @@ pre {
 
 .parents-banner {
   position: absolute;
-  top: 10px;
+  // Debajo de la barra de zoom y del buscador.
+  top: 56px;
   left: 50%;
   z-index: 2;
   display: flex;
