@@ -1,5 +1,6 @@
 [
   {
+    "pathColumnStyle": "categoria",
     "visible": true,
     "order": "asc",
     "isEmpty": false,
@@ -8,7 +9,7 @@
     "columnFields": [
       {
         "type": "NORMAL",
-        "fhirpath": "code.coding[0].display",
+        "path": "referencia",
         "visible": true
       }
     ]
@@ -22,7 +23,7 @@
     "columnFields": [
       {
         "type": "LABEL",
-        "fhirpath": "clinicalStatus.coding[0].code",
+        "path": "nombre",
         "visible": true
       }
     ]
@@ -36,21 +37,7 @@
     "columnFields": [
       {
         "type": "DAY",
-        "fhirpath": "onsetDateTime",
-        "visible": true
-      }
-    ]
-  },
-  {
-    "visible": true,
-    "order": "asc",
-    "isEmpty": false,
-    "selected": false,
-    "showComposendColumnLabel": false,
-    "columnFields": [
-      {
-        "type": "DAY",
-        "fhirpath": "recordedDate",
+        "path": "actualizado",
         "visible": true
       }
     ]

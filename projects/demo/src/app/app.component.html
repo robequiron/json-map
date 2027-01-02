@@ -94,7 +94,7 @@
       [actions]="nodeActions"
       (nodeSelect)="onNodeSelect($event)"
       [sortable]="sortable"
-      [nodeIcons]="nodeIcons"
+      [nodeIcons]="visibleNodeIcons"
       [multiSelect]="true"
       [selectionActions]="selectionActions"
       (selectionAction)="onSelectionAction($event)"
@@ -218,7 +218,7 @@
 <div class="overlay" *ngIf="expanded" (click)="expanded = null">
   <div
     class="overlay__panel"
-    [class.overlay__panel--small]="expanded === 'newFile' || expanded === 'icon'"
+    [class.overlay__panel--small]="expanded === 'newFile' || expanded === 'icon' || expanded === 'settings'"
     [class.overlay__panel--about]="expanded === 'about'"
     (click)="$event.stopPropagation()"
   >
@@ -232,10 +232,11 @@
       >Editar</button>
       <strong *ngIf="expanded === 'compose'">{{ selected?.file }} compuesto</strong>
       <span class="hint" *ngIf="expanded === 'compose'">con el contenido de todos sus hijos · en gris, lo que viene de otro fichero (pulsa su etiqueta para verlo)</span>
+      <strong *ngIf="expanded === 'settings'">Configuración</strong>
       <strong *ngIf="expanded === 'icon'">{{ iconFiles.length === 1 ? 'Icono de ' + iconFiles[0] : 'Icono de ' + iconFiles.length + ' ficheros' }}</strong>
       <strong *ngIf="expanded === 'about'">Acerca de</strong>
       <strong *ngIf="expanded === 'help'">Guía de uso</strong>
-      <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + csvName) }}</strong>
+      <strong *ngIf="expanded === 'newFile'">{{ jsonDocName ? (extractTarget ? 'Sacar a un bloque interno' : 'Nuevo bloque interno en ' + jsonDocName) : (extractTarget ? 'Sacar bloque a un fichero nuevo' : 'Nuevo fichero en ' + (csvName || 'memoria')) }}</strong>
       <strong *ngIf="expanded === 'schemas'">Validar con esquemas ({{ schemaIssues.length }} error{{ schemaIssues.length === 1 ? '' : 'es' }})</strong>
       <span class="hint" *ngIf="expanded === 'schemas'">ficheros del CSV que no cumplen su esquema (COD_SCHEMA)</span>
       <strong *ngIf="expanded === 'broken'">Referencias rotas ({{ brokenRefs.length }})</strong>
@@ -247,11 +248,16 @@
         <button type="button" class="link" (click)="resetRules()">Restaurar original</button>
       </ng-container>
       <strong *ngIf="expanded === 'edit'">Editar {{ selected?.file }}</strong>
-      <span class="hint" *ngIf="expanded === 'edit'">
-        <ng-container *ngIf="viewerSchemaOf(selected?.file)">Con esquema: cambia cada valor desde su línea, o </ng-container>
-        <button *ngIf="viewerSchemaOf(selected?.file)" type="button" class="link" (click)="editViewer?.edit()">Editar texto</button>
-        Ctrl/⌘ + Enter aplica · los cambios quedan sin guardar hasta Ctrl/⌘ + S
-      </span>
+      <ng-container *ngIf="expanded === 'edit'">
+        <ng-container *ngIf="!editViewerEditing">
+          <button type="button" class="button-primary" (click)="editSelected('visual')">Editar</button>
+          <button type="button" (click)="editSelected('text')">Editar texto</button>
+          <span class="hint">Las acciones de cada línea (sacar a fichero, traer aquí, ir al fichero…) salen al pasar el ratón</span>
+        </ng-container>
+        <span class="hint" *ngIf="editViewerEditing">
+          Ctrl/⌘ + Enter aplica · las acciones de línea vuelven al salir de la edición · sin guardar hasta Ctrl/⌘ + S
+        </span>
+      </ng-container>
       <span class="spacer"></span>
       <span class="hint">Esc para cerrar</span>
       <button type="button" (click)="expanded = null">Cerrar</button>
@@ -283,7 +289,7 @@
         [defaultDepth]="3"
         [editable]="true"
         (editingChange)="onEditingChange($event)"
-        [actions]="selected ? [openFileAction] : []"
+        [actions]="lineActionsFor(selected)"
         (lineAction)="onLineAction($event)"
         (valueEdit)="onContentEdit($event)"
       ></jv-json-viewer>
@@ -351,7 +357,14 @@
             <code>"prop:{{ newFileForm.name || 'bloque-nuevo.json' }}"</code>.
           </ng-container>
         </p>
-        <p class="hint" *ngIf="!jsonDocName">
+        <p class="hint" *ngIf="!jsonDocName && csvText === null">
+          El fichero nuevo se queda en memoria (no hay CSV ni JSON abierto donde guardarlo).
+          <ng-container *ngIf="extractTarget">
+            Lleva el bloque copiado y, en <code>{{ extractTarget.file }}</code>, el bloque se sustituye por
+            <code>"prop:{{ newFileForm.name || 'fichero-nuevo.json' }}"</code>.
+          </ng-container>
+        </p>
+        <p class="hint" *ngIf="!jsonDocName && csvText !== null">
           Se añade al CSV como una fila <code>property</code> más, con la misma estructura que las demás
           (<code>&lt;descProp&gt;</code> y <code>&lt;valueProp&gt;</code>), al guardar con Archivo → Guardar CSV.
           <ng-container *ngIf="!extractTarget">Empieza vacío (<code>{{ '{' }}{{ '}' }}</code>) y se abre para editarlo.</ng-container>
@@ -361,14 +374,14 @@
           </ng-container>
         </p>
         <label class="new-file__field">
-          <span>{{ jsonDocName ? 'Nombre del bloque' : 'Nombre (COD_PROP)' }}</span>
+          <span>{{ jsonDocName ? 'Nombre del bloque' : csvText !== null ? 'Nombre (COD_PROP)' : 'Nombre del fichero' }}</span>
           <input name="name" [(ngModel)]="newFileForm.name" placeholder="app.widget.nuevo.config.json" autofocus />
         </label>
-        <label class="new-file__field" *ngIf="!jsonDocName">
+        <label class="new-file__field" *ngIf="!jsonDocName && csvText !== null">
           <span>Descripción (DESC_PROP)</span>
           <textarea name="description" rows="3" [(ngModel)]="newFileForm.description" placeholder="Json que define…"></textarea>
         </label>
-        <div class="new-file__row" *ngIf="!jsonDocName">
+        <div class="new-file__row" *ngIf="!jsonDocName && csvText !== null">
           <label class="new-file__field">
             <span>Módulo</span>
             <input
@@ -394,8 +407,50 @@
         [current]="iconOf(iconFiles[0])"
         (iconApply)="setIcon($event)"
         (iconRemove)="setIcon(null)"
-        (pickerCancel)="expanded = null"
+        (pickerCancel)="closeIconPicker()"
       ></demo-icon-picker>
+      <div class="settings" *ngIf="expanded === 'settings'">
+        <p class="hint">Se aplica al momento y se recuerda para la próxima vez.</p>
+        <label class="new-file__field">
+          <span>Tema por defecto</span>
+          <select [ngModel]="settings.themeName" (ngModelChange)="updateSettings({ themeName: $event })">
+            <option *ngFor="let option of themes" [value]="option.name">{{ option.name }}</option>
+          </select>
+        </label>
+        <label class="new-file__field">
+          <span>Niveles desplegados al cargar</span>
+          <select [ngModel]="settings.expandDepth" (ngModelChange)="updateSettings({ expandDepth: $event })">
+            <option *ngFor="let depth of expandDepthOptions" [ngValue]="depth">
+              {{ depth === null ? 'Todo' : depth + (depth === 1 ? ' nivel' : ' niveles') }}
+            </option>
+          </select>
+        </label>
+        <div class="new-file__field">
+          <span>Iconos de los ficheros</span>
+          <label class="settings__check">
+            <input type="checkbox" [ngModel]="settings.showIcons" (ngModelChange)="updateSettings({ showIcons: $event })" />
+            Mostrar los iconos en el mapa
+          </label>
+          <div class="settings__row">
+            <select [(ngModel)]="settingsIconFile" [disabled]="mapFiles.length === 0">
+              <option *ngFor="let file of mapFiles" [value]="file">{{ file }}</option>
+            </select>
+            <button type="button" [disabled]="!settingsIconFile" (click)="pickIconFor(settingsIconFile)">Poner icono…</button>
+          </div>
+          <p class="hint" *ngIf="nodeIcons.length === 0">Ningún fichero tiene icono. También se ponen seleccionando varios nodos en el mapa.</p>
+          <ul class="settings__icons" *ngIf="nodeIcons.length > 0">
+            <li *ngFor="let nodeIcon of nodeIcons">
+              <i [class]="nodeIcon.icon" [style.color]="nodeIcon.color" aria-hidden="true"></i>
+              <code>{{ nodeIcon.file }}</code>
+              <button type="button" class="link" (click)="pickIconFor(nodeIcon.file ?? '')">Cambiar</button>
+              <button type="button" class="link" (click)="removeIcon(nodeIcon.file ?? '')">Quitar</button>
+            </li>
+          </ul>
+        </div>
+        <div class="new-file__actions">
+          <button type="button" class="button-primary" (click)="expanded = null">Cerrar</button>
+        </div>
+      </div>
       <demo-help *ngIf="expanded === 'help'"></demo-help>
       <div class="about" *ngIf="expanded === 'about'">
         <img src="assets/icon.svg" alt="" width="72" height="72">

@@ -22,6 +22,7 @@ export class HelpComponent {
     { id: 'csv', title: 'CSV' },
     { id: 'reglas', title: 'Cómo se enlazan (reglas)' },
     { id: 'herramientas', title: 'Herramientas' },
+    { id: 'configuracion', title: 'Configuración' },
     { id: 'atajos', title: 'Atajos de teclado' },
   ];
 

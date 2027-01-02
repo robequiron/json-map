@@ -15,111 +15,26 @@
     }
   },
   {
-    "prop": "widget.condition.action.json",
-    "value": [
-      {
-        "type": "VIEW",
-        "icon": "pi pi-eye"
-      },
-      {
-        "type": "EDIT",
-        "icon": "pi pi-pencil"
-      }
-    ]
-  },
-  {
-    "prop": "widget.condition.column.json",
-    "value": [
-      {
-        "visible": true,
-        "order": "asc",
-        "isEmpty": false,
-        "selected": false,
-        "showComposendColumnLabel": false,
-        "columnFields": [
-          {
-            "type": "NORMAL",
-            "fhirpath": "code.coding[0].display",
-            "visible": true
-          }
-        ]
-      },
-      {
-        "visible": true,
-        "order": "asc",
-        "isEmpty": false,
-        "selected": false,
-        "showComposendColumnLabel": false,
-        "columnFields": [
-          {
-            "type": "LABEL",
-            "fhirpath": "clinicalStatus.coding[0].code",
-            "visible": true
-          }
-        ]
-      },
-      {
-        "visible": true,
-        "order": "asc",
-        "isEmpty": false,
-        "selected": false,
-        "showComposendColumnLabel": false,
-        "columnFields": [
-          {
-            "type": "DAY",
-            "fhirpath": "onsetDateTime",
-            "visible": true
-          }
-        ]
-      },
-      {
-        "visible": true,
-        "order": "asc",
-        "isEmpty": false,
-        "selected": false,
-        "showComposendColumnLabel": false,
-        "columnFields": [
-          {
-            "type": "DAY",
-            "fhirpath": "recordedDate",
-            "visible": true
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "prop": "widget.condition.filter.json",
-    "value": [
-      {
-        "type": "COMBO",
-        "label": "Estado clínico",
-        "fhirpath": "clinicalStatus.coding[0].code"
-      },
-      {
-        "type": "COMBO",
-        "label": "Categoría",
-        "fhirpath": "category[0].coding[0].code"
-      }
-    ]
-  },
-  {
-    "prop": "widget.config.condition.json",
+    "prop": "widget.config.clientes.json",
     "value": {
       "name": "summary-widget",
       "extraInputCompenent": {
-        "idWidget": "Condition"
+        "idWidget": "Clientes"
       },
-      "$$extends": "prop:widget.config.ext.json"
+      "config": {
+        "column": "prop:widget.pedidos.column.json",
+        "filter": "prop:widget.pedidos.filter.json",
+        "action": "prop:widget.pedidos.action.json"
+      }
     }
   },
   {
     "prop": "widget.config.ext.json",
     "value": {
       "config": {
-        "column": "prop:widget.condition.column.json",
-        "filter": "prop:widget.condition.filter.json",
-        "action": "prop:widget.condition.action.json"
+        "column": "prop:widget.pedidos.column.json",
+        "filter": "prop:widget.pedidos.filter.json",
+        "action": "prop:widget.pedidos.action.json"
       }
     }
   },
@@ -129,41 +44,41 @@
       "wcList": [
         [
           {
-            "widgetprop": "widget.config.resoruce.json"
+            "widgetprop": "widget.config.productos.json"
           },
           {
-            "widgetprop": "widget.config.condition.json"
+            "widgetprop": "widget.config.pedidos.json"
           },
           {
-            "widgetprop": "widget.config.observation.json"
+            "widgetprop": "widget.config.clientes.json"
           },
           {
-            "widgetprop": "widget.config.questionnaire.json"
+            "widgetprop": "widget.config.resenas.json"
           }
         ],
         []
       ],
-      "widget.config.resoruce.json": {
+      "widget.config.productos.json": {
         "name": "summary-widget",
         "extraInputCompenent": {
-          "idWidget": "Resource"
+          "idWidget": "Productos"
         }
       },
-      "widget.config.condition.json": {
-        "column": "prop:widget.condition.column.json",
-        "filter": "prop:widget.condition.filter.json",
-        "action": "prop:widget.condition.action.json"
+      "widget.config.pedidos.json": {
+        "column": "prop:widget.pedidos.column.json",
+        "filter": "prop:widget.pedidos.filter.json",
+        "action": "prop:widget.pedidos.action.json"
       },
-      "widget.config.observation.json": {
+      "widget.config.clientes.json": {
         "name": "summary-widget",
         "extraInputCompenent": {
-          "idWidget": "Observation"
+          "idWidget": "Clientes"
         }
       },
-      "widget.config.questionnaire.json": {
+      "widget.config.resenas.json": {
         "name": "summary-widget",
         "extraInputCompenent": {
-          "idWidget": "Questionnaire"
+          "idWidget": "Resenas"
         }
       }
     }
@@ -173,59 +88,55 @@
     "value": {
       "wcList": [
         [
-          "prop:widget.config.resoruce.json",
-          "prop:widget.config.condition.json",
-          "prop:widget.config.observation.json",
-          "prop:widget.config.questionnaire.json"
+          "prop:widget.config.productos.json",
+          "prop:widget.config.pedidos.json",
+          "prop:widget.config.clientes.json",
+          "prop:widget.config.resenas.json"
         ],
         []
       ]
     }
   },
   {
-    "prop": "widget.config.observation.json",
+    "prop": "widget.config.pedidos.json",
     "value": {
       "name": "summary-widget",
       "extraInputCompenent": {
-        "idWidget": "Observation"
+        "idWidget": "Pedidos"
+      },
+      "$$extends": "prop:widget.config.ext.json"
+    }
+  },
+  {
+    "prop": "widget.config.productos.json",
+    "value": {
+      "name": "summary-widget",
+      "extraInputCompenent": {
+        "idWidget": "Productos"
       },
       "config": {
-        "column": "prop:widget.condition.column.json",
-        "filter": "prop:widget.condition.filter.json",
-        "action": "prop:widget.condition.action.json"
+        "column": "prop:widget.productos.column.json",
+        "filter": "prop:widget.productos.filter.json",
+        "action": "prop:widget.productos.action.json"
       }
     }
   },
   {
-    "prop": "widget.config.questionnaire.json",
+    "prop": "widget.config.resenas.json",
     "value": {
       "name": "summary-widget",
       "extraInputCompenent": {
-        "idWidget": "Questionnaire"
+        "idWidget": "Resenas"
       },
       "config": {
-        "column": "prop:widget.questionnaire.column.json",
-        "filter": "prop:widget.questionnaire.filter.json",
-        "action": "prop:widget.questionnaire.action.json"
+        "column": "prop:widget.resenas.column.json",
+        "filter": "prop:widget.resenas.filter.json",
+        "action": "prop:widget.resenas.action.json"
       }
     }
   },
   {
-    "prop": "widget.config.resoruce.json",
-    "value": {
-      "name": "summary-widget",
-      "extraInputCompenent": {
-        "idWidget": "Resoruce"
-      },
-      "config": {
-        "column": "prop:widget.resource.column.json",
-        "filter": "prop:widget.resource.filter.json",
-        "action": "prop:widget.resource.action.json"
-      }
-    }
-  },
-  {
-    "prop": "widget.questionnaire.action.json",
+    "prop": "widget.pedidos.action.json",
     "value": [
       {
         "type": "VIEW",
@@ -234,15 +145,11 @@
       {
         "type": "EDIT",
         "icon": "pi pi-pencil"
-      },
-      {
-        "type": "FILL",
-        "icon": "pi pi-file-edit"
       }
     ]
   },
   {
-    "prop": "widget.questionnaire.column.json",
+    "prop": "widget.pedidos.column.json",
     "value": [
       {
         "visible": true,
@@ -253,7 +160,7 @@
         "columnFields": [
           {
             "type": "NORMAL",
-            "fhirpath": "title",
+            "path": "cliente.nombre",
             "visible": true
           }
         ]
@@ -267,7 +174,7 @@
         "columnFields": [
           {
             "type": "LABEL",
-            "fhirpath": "status",
+            "path": "estado",
             "visible": true
           }
         ]
@@ -281,7 +188,21 @@
         "columnFields": [
           {
             "type": "DAY",
-            "fhirpath": "date",
+            "path": "fechaPedido",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "path": "fechaEntrega",
             "visible": true
           }
         ]
@@ -289,17 +210,22 @@
     ]
   },
   {
-    "prop": "widget.questionnaire.filter.json",
+    "prop": "widget.pedidos.filter.json",
     "value": [
       {
         "type": "COMBO",
-        "label": "Estado",
-        "fhirpath": "status"
+        "label": "Estado del pedido",
+        "path": "estado"
+      },
+      {
+        "type": "COMBO",
+        "label": "Forma de pago",
+        "path": "pago.tipo"
       }
     ]
   },
   {
-    "prop": "widget.resource.action.json",
+    "prop": "widget.productos.action.json",
     "value": [
       {
         "type": "VIEW",
@@ -312,10 +238,10 @@
     ]
   },
   {
-    "prop": "widget.resource.column.json",
+    "prop": "widget.productos.column.json",
     "value": [
       {
-        "fhirpathColumnStyle": "identifier[0]",
+        "pathColumnStyle": "categoria",
         "visible": true,
         "order": "asc",
         "isEmpty": false,
@@ -324,7 +250,7 @@
         "columnFields": [
           {
             "type": "NORMAL",
-            "fhirpath": "id",
+            "path": "referencia",
             "visible": true
           }
         ]
@@ -338,7 +264,7 @@
         "columnFields": [
           {
             "type": "LABEL",
-            "fhirpath": "resourceType",
+            "path": "nombre",
             "visible": true
           }
         ]
@@ -352,7 +278,7 @@
         "columnFields": [
           {
             "type": "DAY",
-            "fhirpath": "meta.lastUpdated",
+            "path": "actualizado",
             "visible": true
           }
         ]
@@ -360,12 +286,86 @@
     ]
   },
   {
-    "prop": "widget.resource.filter.json",
+    "prop": "widget.productos.filter.json",
     "value": [
       {
         "type": "COMBO",
-        "label": "Tipo de recurso",
-        "fhirpath": "resourceType"
+        "label": "Categoría",
+        "path": "categoria"
+      }
+    ]
+  },
+  {
+    "prop": "widget.resenas.action.json",
+    "value": [
+      {
+        "type": "VIEW",
+        "icon": "pi pi-eye"
+      },
+      {
+        "type": "EDIT",
+        "icon": "pi pi-pencil"
+      },
+      {
+        "type": "REPLY",
+        "icon": "pi pi-reply"
+      }
+    ]
+  },
+  {
+    "prop": "widget.resenas.column.json",
+    "value": [
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "NORMAL",
+            "path": "titulo",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "LABEL",
+            "path": "puntuacion",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "visible": true,
+        "order": "asc",
+        "isEmpty": false,
+        "selected": false,
+        "showComposendColumnLabel": false,
+        "columnFields": [
+          {
+            "type": "DAY",
+            "path": "fecha",
+            "visible": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "prop": "widget.resenas.filter.json",
+    "value": [
+      {
+        "type": "COMBO",
+        "label": "Puntuación",
+        "path": "puntuacion"
       }
     ]
   }

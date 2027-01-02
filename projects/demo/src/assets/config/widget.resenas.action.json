@@ -8,7 +8,7 @@
     "icon": "pi pi-pencil"
   },
   {
-    "type": "FILL",
-    "icon": "pi pi-file-edit"
+    "type": "REPLY",
+    "icon": "pi pi-reply"
   }
 ]

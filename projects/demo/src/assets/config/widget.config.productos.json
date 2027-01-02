@@ -1,0 +1,11 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Productos"
+  },
+  "config": {
+    "column": "prop:widget.productos.column.json",
+    "filter": "prop:widget.productos.filter.json",
+    "action": "prop:widget.productos.action.json"
+  }
+}

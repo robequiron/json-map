@@ -33,6 +33,8 @@ import { JsonViewerComponent, JvLineAction, JvLineActionEvent, JvRegion, JvSchem
 import { ConfirmationService } from 'primeng/api';
 import { DEMO_RULES } from './demo-rules';
 import { DEMO_THEMES } from './demo-themes';
+import { DemoSettings } from './models/demo-settings.model';
+import { loadSettings, storeSettings } from './settings-storage';
 import { DemoMenu, DemoMenuItem } from './models/demo-menu.model';
 import { DemoTheme } from './models/demo-theme.model';
 import { DemoIconChoice } from './models/icon-choice.model';
@@ -218,7 +220,7 @@ export class AppComponent implements OnInit {
   /** Menú de la barra que está abierto (por su texto), o null. */
   openMenu: string | null = null;
   /** Visor que se muestra a pantalla completa, o null. */
-  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'schemas' | 'newFile' | 'icon' | null = null;
+  expanded: 'content' | 'config' | 'rules' | 'edit' | 'compose' | 'about' | 'help' | 'broken' | 'schemas' | 'newFile' | 'icon' | 'settings' | null = null;
   /** Lo que sale en Ayuda → Acerca de. El nombre, la versión y el autor son los del package.json de la raíz. */
   readonly appInfo = {
     productName: workspacePackage.build.productName,
@@ -230,6 +232,8 @@ export class AppComponent implements OnInit {
   composed: unknown = null;
   /** Tramos del JSON compuesto que vienen de otro fichero: fondo gris y etiqueta para ir a él. */
   composedRegions: JvRegion[] = [];
+  /** El visor del diálogo de edición está editando (entonces json-viewer no enseña las acciones de línea). */
+  editViewerEditing = false;
 
   /** Ruta de las reglas guardadas en la app de escritorio, o null si se usan las originales. */
   savedRulesPath: string | null = null;
@@ -237,6 +241,14 @@ export class AppComponent implements OnInit {
   readonly desktop = (window as unknown as { jsonMapDesktop?: DemoDesktopBridge }).jsonMapDesktop;
   /** Iconos que se han puesto a los ficheros. Se recuerdan. */
   nodeIcons: JmNodeIcon[] = loadNodeIcons();
+  /** Archivo → Configuración (se recuerda). */
+  settings: DemoSettings = loadSettings();
+  /** Niveles de desplegado que se pueden elegir en Configuración (null = todo). */
+  readonly expandDepthOptions: (number | null)[] = [null, 1, 2, 3];
+  /** Todos los ficheros del mapa, para ponerles icono desde Configuración. */
+  mapFiles: string[] = [];
+  /** Fichero elegido en Configuración para ponerle icono. */
+  settingsIconFile = '';
   /** Ficheros a los que se les está poniendo el icono (diálogo `icon`). */
   iconFiles: string[] = [];
   /** Acciones comunes de los nodos seleccionados en el mapa. */
@@ -246,6 +258,9 @@ export class AppComponent implements OnInit {
   /** Punteros con error de esquema de cada fichero, para marcarlos en el visor ([errorPointers]). */
   private schemaErrorPointers = new Map<string, Set<string>>();
   private readonly noErrors = new Set<string>();
+  private readonly noIcons: JmNodeIcon[] = [];
+  /** El selector de icono se abrió desde Configuración: al terminar se vuelve a ella. */
+  private iconFromSettings = false;
   /** El visor de edición está en modo texto: al aplicar se cierra el diálogo; con los controles del esquema, no. */
   private editingText = false;
   /** Texto del JSON abierto tal como está en disco (o como se guardó), para saber si hay cambios. */
@@ -266,7 +281,9 @@ export class AppComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.updateConfig();
+    // Tema y niveles por defecto de Archivo → Configuración.
+    this.expandDepth = this.settings.expandDepth;
+    this.setTheme(this.themes.find((theme) => theme.name === this.settings.themeName) ?? this.themes[0]);
     this.loadRules();
     this.loadActionsFile();
   }
@@ -302,6 +319,11 @@ export class AppComponent implements OnInit {
     }
   }
 
+  /** Lo que se pasa al mapa en [nodeIcons]: los iconos, o ninguno si están ocultos en Configuración. */
+  get visibleNodeIcons(): JmNodeIcon[] {
+    return this.settings.showIcons ? this.nodeIcons : this.noIcons;
+  }
+
   /** Icono puesto a un fichero, o null. */
   iconOf(file: string): JmNodeIcon | null {
     return this.nodeIcons.find((nodeIcon) => nodeIcon.file === file) ?? null;
@@ -318,7 +340,13 @@ export class AppComponent implements OnInit {
     const newIcons = choice ? this.iconFiles.map((file): JmNodeIcon => ({ file, ...choice })) : [];
     this.nodeIcons = [...otherIcons, ...newIcons];
     storeNodeIcons(this.nodeIcons);
-    this.expanded = null;
+    this.closeIconPicker();
+  }
+
+  /** Cierra el selector de icono: vuelve a Configuración si se abrió desde ella. */
+  closeIconPicker(): void {
+    this.expanded = this.iconFromSettings ? 'settings' : null;
+    this.iconFromSettings = false;
   }
 
   /** Cambia el orden de un nodo en el mapa. Al recargar vuelve al de los ficheros. */
@@ -618,10 +646,15 @@ export class AppComponent implements OnInit {
     this.folderContents = { ...this.folderContents, [newFile.name]: content };
     this.folderFiles = Object.keys(this.folderContents).sort();
     this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
-    this.csvNewFiles = [...this.csvNewFiles, newFile];
-    this.csvChanges = { ...this.csvChanges, [newFile.name]: content };
-    this.desktop?.setCsvDirty(true);
-    this.lastAction = `nuevo fichero → ${newFile.name} (sin guardar: Archivo → Guardar CSV o Ctrl/⌘ + S)`;
+    if (this.csvText !== null) {
+      this.csvNewFiles = [...this.csvNewFiles, newFile];
+      this.csvChanges = { ...this.csvChanges, [newFile.name]: content };
+      this.desktop?.setCsvDirty(true);
+    }
+    this.lastAction =
+      this.csvText !== null
+        ? `nuevo fichero → ${newFile.name} (sin guardar: Archivo → Guardar CSV o Ctrl/⌘ + S)`
+        : `nuevo fichero → ${newFile.name} (en memoria)`;
     if (extractTarget) {
       // En el padre, el bloque se sustituye por la referencia al fichero nuevo; el mapa se reconstruye y
       // el fichero nuevo aparece colgando del padre.
@@ -877,6 +910,8 @@ export class AppComponent implements OnInit {
       {
         label: 'Archivo',
         submenu: [
+          { label: 'Configuración…', click: () => this.openSettings() },
+          { type: 'separator' },
           { label: 'Abrir carpeta de JSON…', click: () => this.folderInput?.nativeElement.click() },
           { label: 'Abrir JSON…', click: () => this.openJson() },
           { label: 'Abrir CSV…', click: () => this.openCsv() },
@@ -1065,6 +1100,40 @@ export class AppComponent implements OnInit {
     this.updateConfig();
   }
 
+  /** Archivo → Configuración. */
+  openSettings(): void {
+    this.settingsIconFile = this.settingsIconFile || this.mapFiles[0] || '';
+    this.expanded = 'settings';
+  }
+
+  /** Cambia una opción de Configuración: se aplica al momento y se recuerda. */
+  updateSettings(changes: Partial<DemoSettings>): void {
+    this.settings = { ...this.settings, ...changes };
+    storeSettings(this.settings);
+    if ('themeName' in changes) {
+      this.setTheme(this.themes.find((theme) => theme.name === this.settings.themeName) ?? this.themes[0]);
+    }
+    if ('expandDepth' in changes) {
+      this.setExpandDepth(this.settings.expandDepth);
+    }
+  }
+
+  /** Configuración → Iconos: abre el selector de icono para el fichero elegido. */
+  pickIconFor(file: string): void {
+    if (!file) {
+      return;
+    }
+    this.iconFiles = [file];
+    this.iconFromSettings = true;
+    this.expanded = 'icon';
+  }
+
+  /** Configuración → Iconos: quita el icono de un fichero. */
+  removeIcon(file: string): void {
+    this.nodeIcons = this.nodeIcons.filter((nodeIcon) => nodeIcon.file !== file);
+    storeNodeIcons(this.nodeIcons);
+  }
+
   setExpandDepth(depth: number | null): void {
     this.expandDepth = depth;
     this.updateConfig();
@@ -1097,8 +1166,9 @@ export class AppComponent implements OnInit {
     }
   }
 
-  /** El visor de edición entra o sale del modo texto. */
+  /** El visor de edición entra o sale del modo edición. */
   onEditingChange(editing: boolean): void {
+    this.editViewerEditing = editing;
     if (editing) {
       this.editingText = true;
     } else {
@@ -1164,6 +1234,9 @@ export class AppComponent implements OnInit {
       this.toggleBoolean(event);
       return;
     }
+    if (event.action.name === 'inlineFile' || event.action.name === 'extractFile') {
+      this.ensureInMemory();
+    }
     if (event.action.name === 'inlineFile') {
       this.inlineReference(event);
       return;
@@ -1201,7 +1274,34 @@ export class AppComponent implements OnInit {
     if (this.jsonDocName !== null) {
       return node.status === 'loaded' && !node.virtual && (!!node.internal || node.file === this.jsonDocName);
     }
-    return this.csvText !== null && node.status === 'loaded' && !node.internal && !node.virtual && node.file in this.folderContents;
+    if (node.status !== 'loaded' || node.internal || node.virtual) {
+      return false;
+    }
+    // Con el ejemplo (cargado por URL) o una carpeta, los cambios se quedan en memoria (ver ensureInMemory).
+    return this.source === 'url' || node.file in this.folderContents;
+  }
+
+  /**
+   * Con el ejemplo o una URL, los ficheros no están en memoria: se toman del árbol ya cargado y se pasa
+   * a trabajar como con una carpeta, para poder sacar y traer bloques. Los cambios se quedan en memoria
+   * (no hay fichero donde guardarlos).
+   */
+  private ensureInMemory(): void {
+    if (this.source === 'folder' || !this.fullTree) {
+      return;
+    }
+    const contents: Record<string, unknown> = {};
+    const collect = (node: JmNode): void => {
+      if (node.status === 'loaded' && !node.internal && !node.virtual && !(node.file in contents)) {
+        contents[node.file] = structuredClone(node.content);
+      }
+      node.children.forEach(collect);
+    };
+    collect(this.fullTree);
+    this.folderContents = contents;
+    this.folderFiles = Object.keys(contents).sort();
+    this.folderOptions = this.folderFiles.map((fileName) => ({ label: fileName, value: fileName }));
+    this.source = 'folder';
   }
 
   /** Acciones de línea del visor para un item: "Ir al fichero" siempre; las de editar, con un CSV o JSON abierto. */
@@ -1862,6 +1962,10 @@ export class AppComponent implements OnInit {
     if (newFile.name in this.folderContents) {
       return `Ya existe un fichero llamado ${newFile.name}.`;
     }
+    if (this.csvText === null) {
+      // Sin CSV (ejemplo o carpeta, en memoria) no hay módulo, sección ni descripción.
+      return null;
+    }
     if (!newFile.module || !newFile.section || /[;\r\n]/.test(newFile.module + newFile.section)) {
       return 'Indica el módulo y la sección, sin punto y coma.';
     }
@@ -1928,6 +2032,7 @@ export class AppComponent implements OnInit {
     this.refocusFile = null;
     // Con una carpeta o un CSV se conocen todos los nombres, así que se busca el más parecido a cada uno.
     this.usageByFile = countUsages(tree);
+    this.mapFiles = collectFiles(tree);
     this.brokenRefs = findBrokenReferences(tree, this.source === 'folder' ? this.folderFiles : []);
     this.validateSchemas();
     this.applyIsolatedFilter();
@@ -1955,12 +2060,15 @@ export class AppComponent implements OnInit {
     if (this.selected?.status !== 'loaded') {
       return;
     }
+    // json-viewer 2 oculta las acciones de línea (sacar, traer, ir al fichero…) mientras se edita. Por eso
+    // el diálogo se abre en lectura, con las acciones, y se edita con "Editar" o "Editar texto" de la cabecera.
+    this.editViewerEditing = false;
     this.expanded = 'edit';
-    // Con esquema, el visor se queda con un control en cada valor (casillas, listas…); el texto, con
-    // "Editar texto". Sin esquema, se pasa directamente a modo texto.
-    if (!this.viewerSchemaOf(this.selected.file)) {
-      setTimeout(() => this.editViewer?.edit());
-    }
+  }
+
+  /** Botones Editar / Editar texto del diálogo de edición. */
+  editSelected(mode: 'visual' | 'text'): void {
+    this.editViewer?.edit(mode);
   }
 
   /** Texto de Repeticiones para la plantilla. */
@@ -2107,6 +2215,19 @@ function downloadText(text: string, fileName: string): void {
 }
 
 /** Primer item del árbol (en orden) que es ese fichero, o null. */
+/** Ficheros del árbol (sin la raíz virtual ni bloques internos), sin repetir y ordenados. */
+function collectFiles(root: JmNode): string[] {
+  const files = new Set<string>();
+  const walk = (node: JmNode): void => {
+    if (!node.virtual && !node.internal) {
+      files.add(node.file);
+    }
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return [...files].sort();
+}
+
 function findById(node: JmNode, id: string): JmNode | null {
   if (node.id === id) {
     return node;

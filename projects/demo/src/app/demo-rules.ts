@@ -18,15 +18,15 @@ export const DEMO_RULES: JmReferenceRule[] = [
   // no la coja prop-value. Con merge, al componer se mezcla en el objeto en vez de crear la propiedad.
   { id: 'extends', keyPattern: '^\\$\\$(extends?)$', valuePattern: '^(?:prop:\\s*)?(.+\\.json)$', merge: true },
 
-  // "column": "prop:widget.resource.column.json"  → el prefijo va en el valor
+  // "column": "prop:widget.productos.column.json"  → el prefijo va en el valor
   { id: 'prop-value', valuePattern: '^prop:\\s*(.+)$' },
 
-  // "widgetprop": "widget.config.resoruce.json"    → el nombre termina en "prop"
+  // "widgetprop": "widget.config.productos.json"    → el nombre termina en "prop"
   // "ohConfigprop": "widget.config.json"
   { id: 'prop-key', keyPattern: '^(.+)prop$', valuePattern: '^(.+\\.json)$', ignoreCase: true },
 
   // Ejemplo de una regla para un nombre concreto que no termina en "prop":
-  // "actionFile": "widget.resource.action.json"
+  // "actionFile": "widget.productos.action.json"
   { id: 'action-file', keyPattern: '^(action)File$', valuePattern: '^(.+\\.json)$' },
   // "ohconfi18n": "app.i18n" → app.i18n.es.json y app.i18n.en.json
   { id: 'i18n', keyPattern: '^(ohconfi18n)$', valuePattern: '^(.+)$', files: ['$1.es.json', '$1.en.json'] },

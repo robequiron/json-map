@@ -1,7 +1,0 @@
-[
-  {
-    "type": "COMBO",
-    "label": "Tipo de recurso",
-    "fhirpath": "resourceType"
-  }
-]

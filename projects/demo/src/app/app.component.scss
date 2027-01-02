@@ -262,6 +262,12 @@ pre {
     flex: 1;
     min-height: 0;
     overflow: auto;
+
+    // El visor no llega a los bordes del diálogo: sus botones de arriba a la derecha tienen aire.
+    > jv-json-viewer {
+      display: block;
+      padding: 12px 16px;
+    }
   }
 }
 
@@ -501,5 +507,60 @@ pre {
 
   code {
     font-size: 11px;
+  }
+}
+
+// Archivo → Configuración
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+
+  select {
+    font: inherit;
+    padding: 5px 8px;
+    border: 1px solid var(--app-border, #cbd5e1);
+    border-radius: 6px;
+    background: inherit;
+    color: inherit;
+  }
+
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__row {
+    display: flex;
+    gap: 8px;
+
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__icons {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 180px;
+    overflow: auto;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 0;
+    }
+
+    code {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 }

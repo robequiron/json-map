@@ -2,42 +2,41 @@
   "wcList": [
     [
       {
-        "widgetprop": "widget.config.resoruce.json"
+        "widgetprop": "widget.config.productos.json"
       },
       {
-        "widgetprop": "widget.config.condition.json"
+        "widgetprop": "widget.config.pedidos.json"
       },
       {
-        "widgetprop": "widget.config.observation.json"
+        "widgetprop": "widget.config.clientes.json"
       },
       {
-        "widgetprop": "widget.config.questionnaire.json"
+        "widgetprop": "widget.config.resenas.json"
       }
     ],
     []
   ],
-
-  "widget.config.resoruce.json": {
+  "widget.config.productos.json": {
     "name": "summary-widget",
     "extraInputCompenent": {
-      "idWidget": "Resource"
+      "idWidget": "Productos"
     }
   },
-  "widget.config.condition.json": {
-    "column": "prop:widget.condition.column.json",
-    "filter": "prop:widget.condition.filter.json",
-    "action": "prop:widget.condition.action.json"
+  "widget.config.pedidos.json": {
+    "column": "prop:widget.pedidos.column.json",
+    "filter": "prop:widget.pedidos.filter.json",
+    "action": "prop:widget.pedidos.action.json"
   },
-  "widget.config.observation.json": {
+  "widget.config.clientes.json": {
     "name": "summary-widget",
     "extraInputCompenent": {
-      "idWidget": "Observation"
+      "idWidget": "Clientes"
     }
   },
-  "widget.config.questionnaire.json": {
+  "widget.config.resenas.json": {
     "name": "summary-widget",
     "extraInputCompenent": {
-      "idWidget": "Questionnaire"
+      "idWidget": "Resenas"
     }
   }
 }

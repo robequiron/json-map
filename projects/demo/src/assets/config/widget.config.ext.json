@@ -1,7 +1,7 @@
 {
   "config": {
-    "column": "prop:widget.condition.column.json",
-    "filter": "prop:widget.condition.filter.json",
-    "action": "prop:widget.condition.action.json"
+    "column": "prop:widget.pedidos.column.json",
+    "filter": "prop:widget.pedidos.filter.json",
+    "action": "prop:widget.pedidos.action.json"
   }
 }

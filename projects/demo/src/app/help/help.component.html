@@ -19,6 +19,8 @@
   </table>
   <p><b>Todos los JSON (#)</b> muestra todos los ficheros a la vez, colgando de una raíz virtual <code>#</code>. Con el desplegable <b>Raíz</b> eliges un fichero concreto como raíz; con la ✕ vuelves a <code>#</code>.</p>
 
+  <p>En <b>Archivo → Configuración…</b> se eligen el tema, los niveles desplegados y los iconos (ver <a (click)="goTo('configuracion')">Configuración</a>).</p>
+
   <h2 id="help-mapa">El mapa</h2>
   <ul>
     <li>Cada caja es un fichero; cada línea, una referencia de un fichero a otro.</li>
@@ -51,7 +53,8 @@
   </ul>
 
   <h2 id="help-bloques">Sacar y traer bloques</h2>
-  <p>Al pasar el ratón por una línea del contenido aparecen dos acciones (con un CSV o un JSON abierto):</p>
+  <p class="note">Las acciones de línea salen en el panel, a pantalla completa y en el diálogo <b>Editar</b> antes de pulsar <b>Editar</b> o <b>Editar texto</b>: mientras se edita, el visor las oculta.</p>
+  <p>Al pasar el ratón por una línea del contenido aparecen estas acciones (sacar y traer funcionan con un CSV, un JSON, una carpeta o el ejemplo; sin CSV ni JSON, los cambios se quedan en memoria):</p>
   <ul>
     <li><b>Sacar a fichero nuevo</b> (en objetos y arrays): el bloque pasa a un fichero nuevo y en su sitio queda <code>"prop:fichero-nuevo.json"</code>.</li>
     <li><b>Traer aquí el contenido</b> (en una línea <code>"prop:…"</code>): la línea recibe el contenido del fichero. Si nadie más lo usa, el fichero se quita. Pide confirmación.</li>
@@ -71,6 +74,18 @@
 {{ '{' }} "nombre": "resumen", "filtro": "prop:app.resumen.filtro.json" {{ '}' }}
 // y el fichero nuevo app.resumen.filtro.json
 {{ '{' }} "campo": "fecha" {{ '}' }}</pre>
+  <figure class="shot">
+    <img src="assets/help/ayuda-sacar-fichero.png" alt="1. Sacar a fichero nuevo: en la línea de un objeto o array (aquí «column»), el botón de la derecha." loading="lazy" />
+    <figcaption>1. Sacar a fichero nuevo: en la línea de un objeto o array (aquí "column"), el botón de la derecha.</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="assets/help/ayuda-sacar-formulario.png" alt="2. Se pide el nombre del fichero nuevo; al crearlo, el bloque se sustituye por «prop:nombre»." loading="lazy" />
+    <figcaption>2. Se pide el nombre del fichero nuevo; al crearlo, el bloque se sustituye por "prop:nombre".</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="assets/help/ayuda-traer-aqui.png" alt="3. Traer aquí el contenido: en una línea «prop:…», el botón de la derecha hace lo contrario." loading="lazy" />
+    <figcaption>3. Traer aquí el contenido: en una línea "prop:…", el botón de la derecha hace lo contrario.</figcaption>
+  </figure>
 
   <h2 id="help-internos">JSON internos</h2>
   <p>Un JSON puede llevar dentro los ficheros a los que apunta: una propiedad de <b>primer nivel</b> que se llama como el fichero referenciado se usa como su contenido, sin buscarlo fuera.</p>
@@ -117,6 +132,21 @@
     <li><b>Nuevo fichero…</b> / <b>Nuevo bloque interno…</b>: con un CSV o un JSON abierto.</li>
     <li><b>Archivo → Exportar a PDF…</b>: el dibujo del mapa y un informe con ficheros, relaciones y aislados.</li>
   </ul>
+
+  <h2 id="help-configuracion">Configuración</h2>
+  <p><b>Archivo → Configuración…</b> abre un diálogo con las preferencias de la aplicación. Cada cambio se aplica al momento y se <b>recuerda para la próxima vez</b> (también en la aplicación de escritorio).</p>
+  <table>
+    <tr><td><b>Tema por defecto</b></td><td>Los colores del mapa y de la aplicación con los que arranca: <i>Por defecto</i> (claro), <i>Oscuro</i>… Con uno oscuro, toda la aplicación pasa a oscuro.</td></tr>
+    <tr><td><b>Niveles desplegados al cargar</b></td><td>Cuántos niveles del mapa se ven abiertos al cargar: <i>Todo</i>, 1, 2 o 3. Con mapas grandes, 1 o 2 niveles hacen el mapa más manejable.</td></tr>
+    <tr><td><b>Iconos de los ficheros</b></td><td>
+      <ul>
+        <li><b>Mostrar los iconos en el mapa:</b> quitando la casilla se ocultan todos, sin borrarlos.</li>
+        <li><b>Poner icono…:</b> elige un fichero en la lista (están todos los del mapa) y pulsa el botón; se abre el selector de iconos y, al terminar, se vuelve a Configuración.</li>
+        <li>Debajo salen los ficheros que ya tienen icono, con <b>Cambiar</b> y <b>Quitar</b>.</li>
+      </ul>
+    </td></tr>
+  </table>
+  <p class="note">El tema y los niveles también se pueden cambiar en el menú <b>Ver</b>, pero ahí solo duran hasta cerrar; lo que se guarda es lo de Configuración. Los iconos también se ponen seleccionando varios nodos en el mapa y pulsando el botón del icono.</p>
 
   <h2 id="help-atajos">Atajos de teclado</h2>
   <table>

@@ -22,13 +22,13 @@ export const SAMPLE_FILES: Record<string, unknown> = {
   },
   'config.columns.json': [
     {
-      fhirpathColumnStyle: 'identifier[1]',
+      pathColumnStyle: 'categoria',
       visible: true,
       order: 'asc',
       isEmpty: false,
       selected: false,
       showComposendColumnLabel: false,
-      columnFields: [{ type: 'NORMAL', fhirpath: 'id', visible: true }],
+      columnFields: [{ type: 'NORMAL', path: 'id', visible: true }],
     },
     {
       visible: true,
@@ -39,14 +39,14 @@ export const SAMPLE_FILES: Record<string, unknown> = {
       columnFields: [
         {
           type: 'NORMAL',
-          fhirpath: 'name[0].family',
+          path: 'cliente.apellido',
           visible: true,
           tooltipList: 'prop:column.tooltip.json',
         },
       ],
     },
   ],
-  'column.tooltip.json': [[{ type: 'NORMAL', fhirpath: 'id', visible: true }]],
+  'column.tooltip.json': [[{ type: 'NORMAL', path: 'id', visible: true }]],
   'config.filters.json': [
     { type: 'COMBO', label: 'Estado', optionsprop: 'filter.status.options.json' },
     { type: 'COMBO', label: 'Servicio', optionsprop: 'filter.service.options.json' },

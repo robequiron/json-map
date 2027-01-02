@@ -1,0 +1,11 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Resenas"
+  },
+  "config": {
+    "column": "prop:widget.resenas.column.json",
+    "filter": "prop:widget.resenas.filter.json",
+    "action": "prop:widget.resenas.action.json"
+  }
+}

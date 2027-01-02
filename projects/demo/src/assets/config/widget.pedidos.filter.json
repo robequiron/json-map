@@ -1,0 +1,12 @@
+[
+  {
+    "type": "COMBO",
+    "label": "Estado del pedido",
+    "path": "estado"
+  },
+  {
+    "type": "COMBO",
+    "label": "Forma de pago",
+    "path": "pago.tipo"
+  }
+]

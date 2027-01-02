@@ -8,7 +8,7 @@
     "columnFields": [
       {
         "type": "NORMAL",
-        "fhirpath": "title",
+        "path": "cliente.nombre",
         "visible": true
       }
     ]
@@ -22,7 +22,7 @@
     "columnFields": [
       {
         "type": "LABEL",
-        "fhirpath": "status",
+        "path": "estado",
         "visible": true
       }
     ]
@@ -36,7 +36,21 @@
     "columnFields": [
       {
         "type": "DAY",
-        "fhirpath": "date",
+        "path": "fechaPedido",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "visible": true,
+    "order": "asc",
+    "isEmpty": false,
+    "selected": false,
+    "showComposendColumnLabel": false,
+    "columnFields": [
+      {
+        "type": "DAY",
+        "path": "fechaEntrega",
         "visible": true
       }
     ]

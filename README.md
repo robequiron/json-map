@@ -46,15 +46,16 @@ En la demo:
 - **Abrir carpeta de JSON…:** carga una carpeta del ordenador. Los ficheros no salen del navegador. El desplegable **Raíz** es un `p-dropdown` de PrimeNG con el filtro dentro y una X para limpiarlo (`showClear`): al limpiarlo no queda ningún fichero elegido y se ven todos los JSON con la raíz `#`: al abrirlo, escribes y solo quedan los JSON que contienen ese texto. Las opciones van como `{ label, value }` con `filterBy="label"`: con un array de textos y scroll virtual el filtro de PrimeNG 15.4.1 no mostraba bien los resultados.
 - **Barra de menús** (en `menus`, en `app.component.ts`, con la misma forma que la plantilla de menús de Electron, para pasarla tal cual a la barra nativa):
   - **Archivo:** Abrir carpeta de JSON… (todos los JSON de una carpeta), Abrir JSON… (un solo JSON con sus bloques internos), Guardar JSON y Guardar JSON como… (con un JSON abierto), Abrir CSV…, Guardar CSV (Ctrl/⌘ + S) y Guardar CSV como… (estas dos, con un CSV abierto), Todos los JSON (#), Exportar a PDF… y Recargar. **Recargar** vuelve a cargar lo que se está viendo: si es el bosque `#` (Todos los JSON o Abrir CSV), vuelve a `#`, no a un fichero suelto.
-  - **Ayuda:** Guía de uso y Acerca de json-map. La **guía de uso** está dentro de la propia app, en un diálogo con índice a la izquierda (abrir JSON, el mapa, el panel, editar y guardar, sacar y traer bloques, JSON internos, CSV, reglas, herramientas y atajos de teclado); no abre ninguna página de fuera. Es el componente `HelpComponent` de la demo (`projects/demo/src/app/help/`): para cambiar la ayuda, se edita `help.component.html`.
+  - **Ayuda:** Guía de uso y Acerca de json-map. La **guía de uso** está dentro de la propia app, en un diálogo con índice a la izquierda (abrir JSON, el mapa, el panel, editar y guardar, sacar y traer bloques, JSON internos, CSV, reglas, herramientas y atajos de teclado); no abre ninguna página de fuera. Es el componente `HelpComponent` de la demo (`projects/demo/src/app/help/`): para cambiar la ayuda, se edita `help.component.html`. Las capturas de pantalla de la ayuda están en `projects/demo/src/assets/help/` y se ponen con `<figure class="shot">` (imagen y pie).
   - La barra de menús va a la izquierda, al principio de la barra. El título "json-map" ya no se muestra: está en Ayuda → Acerca de.
   - **Ayuda → Acerca de json-map:** un cuadro de diálogo pequeño, igual que el del generador de JSON Schema, con el icono de la aplicación (`electron/icons/icon.svg`), el nombre, la descripción, la versión y el autor. El nombre, la versión y el autor salen del `package.json` de la raíz (`build.productName`, `version` y `author`): al subir ahí la versión, cambia también aquí. Se cierra con **Cerrar**, con Esc o pulsando fuera.
+  - **Archivo → Configuración…:** diálogo con el **tema por defecto**, los **niveles desplegados al cargar** (todo, 1, 2 o 3) y los **iconos de los ficheros**: casilla para mostrarlos u ocultarlos en el mapa, un desplegable con todos los ficheros del mapa y **Poner icono…** (abre el selector de iconos y vuelve a Configuración), y la lista de iconos puestos con **Cambiar** y **Quitar**. Se aplica al momento y se guarda en `localStorage` (`json-map.settings`; los iconos en `json-map.node-icons`), también en la app de escritorio. El tema y los niveles de **Ver** cambian solo la sesión actual.
   - **Editar:** Deshacer (Ctrl/⌘ + Z).
   - **Ver:** Expandir todo, Restablecer vista, niveles desplegados al cargar y tema (estos dos cambian el input `config`). El tema **Oscuro** cambia toda la aplicación, no solo el mapa: barra, menús, panel derecho, visor de JSON, ayuda y diálogos; en la app de escritorio, también la barra de título. Los colores de la demo son las variables `--app-*` de `projects/demo/src/styles.scss`, con su versión oscura en `html.app-dark`.
   - **Ver → Mostrar ficheros aislados (N):** casilla marcada por defecto. Desmarcada, la vista `#` (Todos los JSON o Abrir CSV) deja de dibujar los aislados, los ficheros que ni usa nadie ni apuntan a otros, para que el mapa no se alargue. No se pierden: el informe y el PDF los siguen marcando como aislados, y vuelven al marcar la casilla. N es cuántos hay.
   - **Herramientas:** Input `[config]` (solo en la demo web, como muestra de la librería; en la app de escritorio no aparece) y Reglas a pantalla completa (las reglas se pueden editar en caliente) (en la app de escritorio las reglas editadas se guardan, y el visor tiene **Restaurar original**; ver "App de escritorio"). Si `rules.json` tiene un error, el menú se pone en rojo.
   - **Herramientas → Renombrar propiedades…:** con una carpeta, un CSV o un JSON abierto, cambia el nombre de las propiedades según las reglas con `renameTo` de `rules.json`, en todos los ficheros. Antes pide confirmación con un resumen (cuántas, cuáles y en qué ficheros); queda sin guardar hasta Ctrl/⌘ + S y se puede deshacer. Ver "Renombrar propiedades (`renameKeys`)".
-  - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `encounter` frente a `encouter`. El menú se pone en rojo si hay alguna.
+  - **Herramientas → Referencias rotas (N):** lista los ficheros que algún JSON nombra y no se han podido cargar (los que salen en rojo), con quién los usa y con qué propiedad. Con una carpeta o un CSV cargado añade el fichero existente con el nombre más parecido y el porcentaje de parecido: un parecido alto (en naranja, desde el 90 %) suele ser una errata, como `pedido` frente a `pedio`. El menú se pone en rojo si hay alguna.
 - **Panel derecho:** está cerrado y el mapa ocupa todo el ancho. Se abre al hacer clic en un item (o con las acciones Ver y Editar) y se cierra con la ✕ o con Esc. La vista de lectura a pantalla completa (acción Ver o Ampliar) tiene un botón **Editar** en la cabecera que pasa directamente al modo edición del mismo fichero (solo si se ha cargado bien; los cambios se quedan en memoria).
 - **Repeticiones:** en el panel, p. ej. **10 apariciones en 5 sitios**: las veces que el fichero sale en el mapa completo como hijo de otro, y desde cuántos sitios distintos se le nombra (cada fichero padre + ruta cuenta una vez; un mismo padre puede salir varias veces en el mapa). Los sitios coinciden con los padres de la vista inversa. Dice «ninguna» si es una raíz. Se cuenta sobre el árbol entero, aunque estés en "Ver desde aquí" o con los aislados ocultos.
 - **Vista inversa (quién usa un fichero):** junto a **Repeticiones**, el icono de árbol cambia el mapa a una vista especial: el fichero queda como raíz y a su derecha salen los ficheros que lo usan, y quienes usan a estos, hasta los puntos de entrada. Las líneas dicen con qué propiedad lo nombra cada padre. Para que se note que no es la vista normal, el mapa lleva un marco ámbar y un aviso arriba con el botón **Volver a la vista normal** (también en **Ver**); al volver, el fichero queda seleccionado y centrado. Una recarga o una edición vuelven también a la vista normal.
@@ -325,7 +326,7 @@ Se elige en el desplegable de la propia caja o con el input `searchScope` (`'all
 
 Cada cambio del texto emite `searchChange`, para que la aplicación busque lo mismo en otros sitios. En la demo, al abrir un item con una búsqueda activa, el json-viewer del panel busca el mismo texto y marca dónde está dentro del JSON.
 
-Ejemplo: buscando `COMBO` en **Contenido** se resaltan los ficheros de filtros; buscando `fhirpath`, los de columnas.
+Ejemplo: buscando `COMBO` en **Contenido** se resaltan los ficheros de filtros; buscando `path`, los de columnas.
 
 ### Tema (`theme`)
 
@@ -404,7 +405,7 @@ Si el backend devuelve todos los JSON en una sola respuesta, `loadForest` monta 
 
 ```ts
 // Respuesta del backend: un array con todos los JSON
-// [{ "prop": "widget.config.json", "value": { … } }, { "prop": "widget.condition.column.json", "value": [ … ] }]
+// [{ "prop": "widget.config.json", "value": { … } }, { "prop": "widget.pedidos.column.json", "value": [ … ] }]
 
 this.http.get<unknown>('/api/configuraciones').subscribe((documents) =>
   this.loader
@@ -415,7 +416,7 @@ this.http.get<unknown>('/api/configuraciones').subscribe((documents) =>
 
 | Opción | Por defecto | Para qué sirve |
 |---|---|---|
-| `nameKey` | `prop` | Propiedad de cada elemento con el nombre que identifica el JSON; es el que se usa para resolver referencias como `"prop:widget.condition.column.json"` |
+| `nameKey` | `prop` | Propiedad de cada elemento con el nombre que identifica el JSON; es el que se usa para resolver referencias como `"prop:widget.pedidos.column.json"` |
 | `valueKey` | `value` | Propiedad con el contenido. Si un elemento no la tiene, se toma el elemento entero |
 | `rules`, `maxDepth` | las de siempre | Igual que en `loadTree` |
 
@@ -426,9 +427,9 @@ Resultado con los JSON de la demo:
 ```
 #                                    (virtual)
 ├─ widget.config.internal.json
-│   └─ widget.config.condition.json  (interno) …
+│   └─ widget.config.pedidos.json  (interno) …
 ├─ widget.config.json
-│   └─ widget.config.condition.json …
+│   └─ widget.config.pedidos.json …
 └─ widget.suelto.json                (aislado)
 ```
 
@@ -463,7 +464,7 @@ property;APP;GENERAL;JSON;app.widget.nuevo.config.json;<descProp>Json que define
 
 El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`. Mapa tras crearlo: nodos `#` y `app.widget.nuevo.config.json` (aislado); si luego otro fichero lo nombra con `"prop:app.widget.nuevo.config.json"`, al recargar aparece la arista desde ese fichero, cardinalidad 1.
 
-**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.condition.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero no hace nada y lo dice en el panel. Se puede deshacer.
+**Traer aquí el contenido de un fichero (lo contrario de sacar a fichero).** En las líneas de valores aparece también el botón **Traer aquí el contenido**. En una línea que apunta a otro fichero, como `"extraInputComponent": "prop:widget.config.pedidos.extraInputComponent.json"`, sustituye ese valor por el contenido del fichero hijo. Si después ningún otro fichero lo nombra (contado con las reglas actuales en todos los ficheros), el hijo **se quita del CSV** al guardar; si lo usa alguien más, se queda. Antes de hacer nada pide confirmación con el diálogo de PrimeNG (`p-confirmDialog`), que avisa de si el hijo se quitará del CSV o se queda porque lo usan otros. En una línea que no apunta a ningún fichero no hace nada y lo dice en el panel. Se puede deshacer.
 
 **Con herencia (`$$extends` / `$$extend`)** la línea desaparece y en su sitio se meten todas las propiedades del fichero; las que el objeto ya tiene se quedan (prevalecen las suyas, igual que con `composeNode`). El fichero tiene que ser un objeto. Si a su vez hereda de otro, su `$$extends` viene con él y se puede traer después.
 
@@ -480,14 +481,18 @@ El nombre no puede repetirse ni llevar espacios, `;`, saltos de línea ni `< >`.
 Mapa: antes, `app.widget.hijo.json → app.widget.base.json` (campo `$$extends`, regla `extends`) y `app.widget.base.json → app.filtros.json`; después, `app.widget.hijo.json → app.filtros.json` (campo `filtros`, regla `prop-value`) y, si nadie más lo usaba, `app.widget.base.json` se quita.
 
 ```json
-// Antes, en widget.config.condition.json
-{ "extraInputComponent": "prop:widget.config.condition.extraInputComponent.json" }
+// Antes, en widget.config.pedidos.json
+{ "extraInputComponent": "prop:widget.config.pedidos.extraInputComponent.json" }
 
-// Después (y widget.config.condition.extraInputComponent.json fuera del CSV, si nadie más lo usaba)
-{ "extraInputComponent": { "idWidget": "Condition" } }
+// Después (y widget.config.pedidos.extraInputComponent.json fuera del CSV, si nadie más lo usaba)
+{ "extraInputComponent": { "idWidget": "Pedidos" } }
 ```
 
-Mapa: desaparece la arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
+Mapa: desaparece la arista `widget.config.pedidos.json → widget.config.pedidos.extraInputComponent.json` y, si se quitó, también el nodo del hijo.
+
+**Sacar y traer sin CSV.** Con el ejemplo (cargado por URL) o con una carpeta también se puede sacar un bloque a un fichero nuevo y traer el contenido de un fichero. La primera vez, la demo toma los ficheros del árbol ya cargado y pasa a trabajar con ellos **en memoria** (como con una carpeta): el formulario solo pide el nombre del fichero y los cambios no se guardan en ningún sitio. Para guardarlos, abre un CSV o un JSON.
+
+**Acciones de línea y edición (json-viewer 2).** json-viewer 2 oculta las acciones de cada línea (sacar a fichero nuevo, traer aquí, cambiar `visible`, ir al fichero) mientras se edita. Por eso el diálogo **Editar** se abre en lectura, con todas las acciones al pasar el ratón, y se empieza a editar con los botones **Editar** (edición visual, con los controles del esquema si lo hay) o **Editar texto** de su cabecera. Al aplicar o cancelar, las acciones vuelven.
 
 **Ir al fichero.** En cualquier línea que apunta a otro fichero, como `"actions": "prop:widget.actions.json"`, el botón **Ir al fichero** (icono de enlace) selecciona `widget.actions.json`, lo centra en el mapa y lo abre en el visor **solo para verlo** (no en modo edición; para editarlo, el botón Editar). Sale siempre, también sin CSV ni JSON abierto, en el visor del panel, a pantalla completa y en el propio visor de edición (antes de pulsar Editar), así que se puede ir de un fichero a otro. Funciona con cualquier regla (`prop:`, claves que terminan en `prop`, `$$extend`…) y con JSON internos. Si el fichero no existe (referencia rota), lo selecciona y lo dice, sin abrirlo; en una línea que no apunta a nada no hace nada y lo dice.
 
@@ -510,20 +515,20 @@ No cambia el mapa: `visible` no es una referencia.
 3. Crea el fichero en el CSV con el contenido del bloque y, en el fichero padre, sustituye el bloque por `"prop:fichero-nuevo.json"`.
 4. Reconstruye el mapa: el fichero nuevo cuelga del padre. Los dos quedan **sin guardar** hasta Ctrl/⌘ + S.
 
-Ejemplo, en `widget.config.condition.json`:
+Ejemplo, en `widget.config.pedidos.json`:
 
 ```json
 // Antes
-{ "name": "summary-widget", "extraInputComponent": { "idWidget": "Condition" } }
+{ "name": "summary-widget", "extraInputComponent": { "idWidget": "Pedidos" } }
 
-// Después, en widget.config.condition.json
-{ "name": "summary-widget", "extraInputComponent": "prop:widget.config.condition.extraInputComponent.json" }
+// Después, en widget.config.pedidos.json
+{ "name": "summary-widget", "extraInputComponent": "prop:widget.config.pedidos.extraInputComponent.json" }
 
-// Fichero nuevo widget.config.condition.extraInputComponent.json
-{ "idWidget": "Condition" }
+// Fichero nuevo widget.config.pedidos.extraInputComponent.json
+{ "idWidget": "Pedidos" }
 ```
 
-Mapa: arista `widget.config.condition.json → widget.config.condition.extraInputComponent.json`, campo `extraInputComponent`, regla `prop-value`, cardinalidad 1.
+Mapa: arista `widget.config.pedidos.json → widget.config.pedidos.extraInputComponent.json`, campo `extraInputComponent`, regla `prop-value`, cardinalidad 1.
 
 La función es `updateCsvText(textoOriginal, cambios, documentos, nameKey, valueKey)` (con los ficheros nuevos como último parámetro), en `csv-import.ts`. Comprobado con un CSV del servidor de 671 ficheros: al cambiar un valor de un fichero, solo cambia esa línea.
 
@@ -598,11 +603,11 @@ widget.config.json,"{""columns"": []}"
 import { findBrokenReferences } from '@robequiron/json-map';
 
 const rotas = findBrokenReferences(tree, Object.keys(documentos));
-// [{ file: 'a.encounter.json', usedBy: [{ file: 'raiz.json', property: 'ohconfProp', path: 'wcList[0][1].ohconfProp' }],
-//    closest: 'a.encouter.json', similarity: 0.94 }]
+// [{ file: 'a.pedido.json', usedBy: [{ file: 'raiz.json', property: 'ohconfProp', path: 'wcList[0][1].ohconfProp' }],
+//    closest: 'a.pedio.json', similarity: 0.94 }]
 ```
 
-Con `{ "ohconfProp": "a.encounter.json" }` en `raiz.json` y solo `a.encouter.json` disponible, el mapa queda: nodos `raiz.json` y `a.encounter.json` (en error); arista `raiz.json → a.encounter.json`, campo `ohconfProp`, cardinalidad 1. El parecido es una pista, no una relación: la librería no enlaza `a.encouter.json` por su cuenta.
+Con `{ "ohconfProp": "a.pedido.json" }` en `raiz.json` y solo `a.pedio.json` disponible, el mapa queda: nodos `raiz.json` y `a.pedido.json` (en error); arista `raiz.json → a.pedido.json`, campo `ohconfProp`, cardinalidad 1. El parecido es una pista, no una relación: la librería no enlaza `a.pedio.json` por su cuenta.
 
 ### Quién usa un fichero (`buildParentsTree`)
 
@@ -649,7 +654,7 @@ exportPdf(): void {
 Supuestos del informe:
 
 - Cada fichero sale una sola vez aunque aparezca en varias ramas.
-- Un bloque interno tiene su propio id, `contenedor#nombre` (p. ej. `widget.config.internal.json#widget.config.condition.json`), para no confundirlo con un fichero suelto que se llame igual.
+- Un bloque interno tiene su propio id, `contenedor#nombre` (p. ej. `widget.config.internal.json#widget.config.pedidos.json`), para no confundirlo con un fichero suelto que se llame igual.
 - `cardinalidad` es `1` si el campo apunta a un solo fichero y `N` si el mismo campo (por ejemplo, la misma propiedad dentro de un array como `wcList[][].widgetprop`) apunta a varios.
 - Solo recoge las relaciones que están en los datos; no infiere ninguna. Las referencias que cuelgan de la raíz virtual `#` no son relaciones y no salen como aristas.
 
@@ -669,10 +674,10 @@ Las referencias se buscan en todo el JSON, a cualquier profundidad y también de
 Un texto suelto dentro de un array también es una referencia si cumple una regla. Como no tiene propiedad propia, las reglas lo prueban con el nombre del array, y el item cuelga con ese nombre y su posición:
 
 ```json
-{ "wcList": [["prop:widget.config.resoruce.json", "prop:widget.config.condition.json"], []] }
+{ "wcList": [["prop:widget.config.productos.json", "prop:widget.config.pedidos.json"], []] }
 ```
 
-Mapa: aristas `widget.config.json → widget.config.resoruce.json` y `→ widget.config.condition.json`, campo `wcList` (rutas `wcList[0][0]` y `wcList[0][1]`), cardinalidad N. `composeNode` sustituye cada texto por el JSON de su fichero en la misma posición del array.
+Mapa: aristas `widget.config.json → widget.config.productos.json` y `→ widget.config.pedidos.json`, campo `wcList` (rutas `wcList[0][0]` y `wcList[0][1]`), cardinalidad N. `composeNode` sustituye cada texto por el JSON de su fichero en la misma posición del array.
 
 ### Ejemplo completo
 
@@ -710,19 +715,19 @@ Si el fichero que contiene una referencia tiene en su primer nivel una propiedad
 
 ```json
 {
-  "wcList": [[{ "widgetprop": "widget.config.condition.json" }]],
+  "wcList": [[{ "widgetprop": "widget.config.pedidos.json" }]],
 
-  "widget.config.condition.json": {
+  "widget.config.pedidos.json": {
     "name": "summary-widget",
-    "config": { "column": "prop:widget.condition.column.json" }
+    "config": { "column": "prop:widget.pedidos.column.json" }
   },
-  "widget.condition.column.json": [{ "fhirpath": "id" }]
+  "widget.pedidos.column.json": [{ "path": "id" }]
 }
 ```
 
 - Funciona con cualquier regla (`prop:`, `widgetprop`, `$$extends`…) y a cualquier profundidad: las referencias de un bloque interno se buscan primero en el mismo fichero.
 - Si el nombre no está dentro, se descarga como fichero aparte, así que se pueden mezclar internos y externos.
-- En el mapa salen en azul claro (`internalBackground` / `internalBorder` del tema), con `internal: true` en el nodo y una `url` acabada en `#nombre`, por ejemplo `config.json#widget.config.condition.json`.
+- En el mapa salen en azul claro (`internalBackground` / `internalBorder` del tema), con `internal: true` en el nodo y una `url` acabada en `#nombre`, por ejemplo `config.json#widget.config.pedidos.json`.
 
 ### Abrir un solo JSON y editar sus bloques internos (demo)
 
@@ -742,12 +747,12 @@ Con un JSON abierto se trabaja como con el CSV, pero los "ficheros" son bloques 
 - **Archivo → Guardar JSON** (Ctrl/⌘ + S) y **Guardar JSON como…**: en la app de escritorio, con los diálogos del sistema; en el navegador, se descarga. Se escribe con 2 espacios de sangría. Al cerrar con cambios sin guardar, avisa.
 - **Editar → Deshacer** (Ctrl/⌘ + Z) deshace cualquiera de estos pasos.
 
-Ejemplo: al sacar `config.column` de `widget.config.condition.json` a un bloque llamado `widget.condition.column.json`,
+Ejemplo: al sacar `config.column` de `widget.config.pedidos.json` a un bloque llamado `widget.pedidos.column.json`,
 
 ```json
 {
-  "wcList": [[{ "widgetprop": "widget.config.condition.json" }]],
-  "widget.config.condition.json": { "config": { "column": [{ "fhirpath": "id" }] } }
+  "wcList": [[{ "widgetprop": "widget.config.pedidos.json" }]],
+  "widget.config.pedidos.json": { "config": { "column": [{ "path": "id" }] } }
 }
 ```
 
@@ -755,16 +760,16 @@ pasa a ser
 
 ```json
 {
-  "wcList": [[{ "widgetprop": "widget.config.condition.json" }]],
-  "widget.config.condition.json": { "config": { "column": "prop:widget.condition.column.json" } },
-  "widget.condition.column.json": [{ "fhirpath": "id" }]
+  "wcList": [[{ "widgetprop": "widget.config.pedidos.json" }]],
+  "widget.config.pedidos.json": { "config": { "column": "prop:widget.pedidos.column.json" } },
+  "widget.pedidos.column.json": [{ "path": "id" }]
 }
 ```
 
 Mapa resultante:
 
-- Nodos: `{ id: "config.json", tipo: "fichero" }`, `{ id: "config.json#widget.config.condition.json", tipo: "interno" }`, `{ id: "config.json#widget.condition.column.json", tipo: "interno" }`.
-- Aristas: `config.json → widget.config.condition.json` (campo `wcList[][].widgetprop`, cardinalidad 1) y `widget.config.condition.json → widget.condition.column.json` (campo `config.column`, cardinalidad 1).
+- Nodos: `{ id: "config.json", tipo: "fichero" }`, `{ id: "config.json#widget.config.pedidos.json", tipo: "interno" }`, `{ id: "config.json#widget.pedidos.column.json", tipo: "interno" }`.
+- Aristas: `config.json → widget.config.pedidos.json` (campo `wcList[][].widgetprop`, cardinalidad 1) y `widget.config.pedidos.json → widget.pedidos.column.json` (campo `config.column`, cardinalidad 1).
 
 Supuestos: los bloques internos viven en el primer nivel del JSON abierto (es donde los busca `JsonTreeBuilder`), y su nombre no lleva espacios. Una referencia a un nombre que no está dentro sale como error (no hay carpeta de donde cargarlo), y se puede ver en Herramientas → Referencias rotas.
 
@@ -776,19 +781,19 @@ Supuestos: los bloques internos viven en el primer nivel del JSON abierto (es do
 import { composeNode } from '@robequiron/json-map';
 
 const completo = composeNode(nodo);
-// { "config": { "column": "prop:widget.condition.column.json" } }
+// { "config": { "column": "prop:widget.pedidos.column.json" } }
 //   →
-// { "config": { "column": [ …contenido de widget.condition.column.json… ] } }
+// { "config": { "column": [ …contenido de widget.pedidos.column.json… ] } }
 ```
 
 - Normalmente se mantiene la clave y solo cambia el valor (`"column": "prop:x.json"` → `"column": [ … ]`).
 - Con una regla de herencia (`merge: true`, como `$$extends`) no se crea ninguna propiedad: el contenido del fichero se mezcla en el objeto que la contenía y lo que ya tenía el objeto prevalece. Por ejemplo:
 
 ```json
-// widget.config.condition.json                 // widget.config.ext.json
+// widget.config.pedidos.json                 // widget.config.ext.json
 {                                               {
   "name": "summary-widget",                       "config": {
-  "$$extends": "prop:widget.config.ext.json"        "column": "prop:widget.condition.column.json"
+  "$$extends": "prop:widget.config.ext.json"        "column": "prop:widget.pedidos.column.json"
 }                                                 }
                                                 }
 // composeNode →
@@ -932,7 +937,7 @@ this.loader.loadTree('widget.summary.json', { baseUrl: 'assets/config/', rules }
 { id: 'ref-value', valuePattern: '^ref:(.+)$' }
 ```
 
-**Carpeta en la referencia.** `"columns": "prop:columns/encounter.json"` carga `<baseUrl>/columns/encounter.json` sin hacer nada especial. Si la referencia es una URL absoluta (`https://...`) o empieza por `/`, se usa tal cual.
+**Carpeta en la referencia.** `"columns": "prop:columns/pedido.json"` carga `<baseUrl>/columns/pedido.json` sin hacer nada especial. Si la referencia es una URL absoluta (`https://...`) o empieza por `/`, se usa tal cual.
 
 > La regla por defecto `prop-key` no distingue mayúsculas, así que también acepta `parentProp`. Si alguna propiedad acabada en `prop` no es una referencia, usa una lista de nombres concretos como en el primer ejemplo.
 

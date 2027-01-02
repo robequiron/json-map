@@ -1,18 +1,10 @@
 {
   "wcList": [
     [
-      
-        "prop:widget.config.resoruce.json",
-      
-      
-        "prop:widget.config.condition.json",
-      
-      
-        "prop:widget.config.observation.json",
-      
-      
-        "prop:widget.config.questionnaire.json"
-      
+      "prop:widget.config.productos.json",
+      "prop:widget.config.pedidos.json",
+      "prop:widget.config.clientes.json",
+      "prop:widget.config.resenas.json"
     ],
     []
   ]

@@ -1,7 +1,0 @@
-[
-  {
-    "type": "COMBO",
-    "label": "Estado",
-    "fhirpath": "status"
-  }
-]

@@ -1,0 +1,11 @@
+{
+  "name": "summary-widget",
+  "extraInputCompenent": {
+    "idWidget": "Clientes"
+  },
+  "config": {
+    "column": "prop:widget.pedidos.column.json",
+    "filter": "prop:widget.pedidos.filter.json",
+    "action": "prop:widget.pedidos.action.json"
+  }
+}

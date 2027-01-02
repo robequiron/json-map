@@ -109,3 +109,22 @@
     border-radius: 0 6px 6px 0;
   }
 }
+
+// Capturas de pantalla de la ayuda
+.shot {
+  margin: 14px 0;
+
+  img {
+    display: block;
+    max-width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.06);
+  }
+
+  figcaption {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+}
